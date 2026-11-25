@@ -23,7 +23,7 @@ The team chose Python scripts for training and inference. Each model owner will 
 
 ## Repository map
 
-The existing `CVDatasetFall26/` folder is the input for all six members. The manifest links images to masks and bird boxes and flags empty masks and grayscale images. The course handout is available locally as `Project/ProjectDescriptionFall2026.pdf`. The following tree shows where the team would add its work, with paths relative to the Git repository root.
+The existing `CVDatasetFall26/` folder is the input for all six members. The manifest links images to masks and bird boxes and flags empty masks and grayscale images. The [Fall 2026 project handout](ProjectDescriptionFall2026.pdf) lists the assignment requirements and practical exam deliverables. The following tree shows where the team would add its work, with paths relative to the Git repository root.
 
 ```text
 CVDatasetFall26/                  Existing source data and dataset guide
