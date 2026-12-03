@@ -163,41 +163,6 @@ for parent in subclass_labels:
 
 # endregion
 
-# region save output files
-
-# Save image splits
-with open(SPLITS_PATH / "images.csv", "w",
-          encoding="utf-8", newline="") as file:
-
-    writer = csv.DictWriter(file, fieldnames=images[0].keys())
-
-    writer.writeheader()
-    writer.writerows(images)
-
-
-# Save bird species splits
-with open(SPLITS_PATH / "bird_species.csv", "w",
-          encoding="utf-8", newline="") as file:
-
-    writer = csv.writer(file)
-
-    writer.writerow(["subclass", "species_split"])
-
-    for species in sorted(species_split):
-        writer.writerow([species, species_split[species]])
-
-
-# Save label mappings
-with open(SPLITS_PATH / "labels.json", "w",
-          encoding="utf-8") as file:
-
-    json.dump(labels, file, indent=4)
-
-
-print("\nOutput files saved successfully.")
-
-# endregion
-
 # region data leakage checks and split statistics
 
 train_paths = set()
@@ -249,5 +214,40 @@ for parent in sorted(subclasses):
 print("\nAll validation checks passed.")
 print("No image path overlap detected.")
 print("Bird species separation verified.")
+
+# endregion
+
+# region save output files
+
+# Save image splits
+with open(SPLITS_PATH / "images.csv", "w",
+          encoding="utf-8", newline="") as file:
+
+    writer = csv.DictWriter(file, fieldnames=images[0].keys())
+
+    writer.writeheader()
+    writer.writerows(images)
+
+
+# Save bird species splits
+with open(SPLITS_PATH / "bird_species.csv", "w",
+          encoding="utf-8", newline="") as file:
+
+    writer = csv.writer(file)
+
+    writer.writerow(["subclass", "species_split"])
+
+    for species in sorted(species_split):
+        writer.writerow([species, species_split[species]])
+
+
+# Save label mappings
+with open(SPLITS_PATH / "labels.json", "w",
+          encoding="utf-8") as file:
+
+    json.dump(labels, file, indent=4)
+
+
+print("\nOutput files saved successfully.")
 
 # endregion

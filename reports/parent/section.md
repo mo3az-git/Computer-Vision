@@ -161,3 +161,9 @@ The absence of overlapping image paths does not guarantee the absence of duplica
 The fine-tuned ResNet18 achieved 99.81% test accuracy while maintaining low single-image inference latency on the CPU. These results support its use as the parent classification stage of the integrated animal recognition system.
 
 The shared dataset splits also establish a consistent evaluation protocol for subsequent detection, segmentation, and few-shot recognition experiments.
+
+## Evidence regeneration
+
+Run `python training/generate_parent_report.py` from the repository root to regenerate the three figures without training or repeating full test evaluation. The original recorded timings and metrics are retained. The confusion matrix for the original run is uniquely reconstructed from the stored, full-precision per-class precision, recall and supports. Future training runs also save the directly computed matrix. The balanced nine-image validation visualization uses seed 42 and actual CPU predictions; `validation_predictions.csv` records the original image IDs and outputs. All nine selected images were correctly predicted in the separate evidence-generation run; this is not a replacement for the independent 2,645-image test result. Training screenshots must be authentic captures of the original training session.
+
+When `RUN_TRAINING = False`, `training/train_parent.py` saves fresh evaluation measurements in `reevaluation_metrics.json` rather than overwriting the historical test results.

@@ -1,0 +1,10 @@
+image_path,actual,predicted
+Birds/images/Clay_colored_Sparrow/Clay_Colored_Sparrow_0087_110946.jpg,Bird,Bird
+Birds/images/Barn_Swallow/Barn_Swallow_0022_130631.jpg,Bird,Bird
+Birds/images/Mourning_Warbler/Mourning_Warbler_0072_795379.jpg,Bird,Bird
+Cats/images/Egyptian_Mau/Egyptian_Mau_193.jpg,Cat,Cat
+Cats/images/Egyptian_Mau/Egyptian_Mau_131.jpg,Cat,Cat
+Cats/images/Bombay/Bombay_7.jpg,Cat,Cat
+Dogs/images/shiba_inu/shiba_inu_9.jpg,Dog,Dog
+Dogs/images/basset_hound/basset_hound_53.jpg,Dog,Dog
+Dogs/images/scottish_terrier/scottish_terrier_21.jpg,Dog,Dog

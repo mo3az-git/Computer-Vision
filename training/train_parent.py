@@ -150,13 +150,6 @@ train_dataset = ParentDataset(train_images, train_transform)
 val_dataset = ParentDataset(val_images, eval_transform)
 test_dataset = ParentDataset(test_images, eval_transform)
 
-image, label = train_dataset[0]
-
-print("\nDataset sample:")
-print("Image shape:", image.shape)
-print("Image dtype:", image.dtype)
-print("Label:", label)
-
 # endregion
 
 # region dataLoaders (batch preparation)
@@ -187,20 +180,11 @@ print("Training batches:", len(train_loader))
 print("Validation batches:", len(val_loader))
 print("Testing batches:", len(test_loader))
 
-images_batch, labels_batch = next(iter(train_loader))
-
-print("\nBatch sample:")
-print("Images shape:", images_batch.shape)
-print("Images dtype:", images_batch.dtype)
-print("Labels shape:", labels_batch.shape)
-print("Labels dtype:", labels_batch.dtype)
-print("Labels:", labels_batch)
-
 # endregion
 
 # region build ResNet18 model (Transfer learning)
 
-weights = models.ResNet18_Weights.DEFAULT
+weights = models.ResNet18_Weights.DEFAULT if RUN_TRAINING else None
 
 model = models.resnet18(weights=weights)
 
@@ -468,6 +452,8 @@ print(classification_report(
 test_metrics = {
     "test_accuracy": float(test_accuracy),
     "test_seconds": test_time,
+    "confusion_matrix": confusion_matrix(all_labels, all_predictions, labels=list(range(NUM_CLASSES))).tolist(),
+    "device": str(DEVICE),
     "classification_report": classification_report(
         all_labels,
         all_predictions,
@@ -478,7 +464,24 @@ test_metrics = {
     )
 }
 
-with open(REPORT_PATH / "test_metrics.json", "w") as file:
+metrics_name = "test_metrics.json" if RUN_TRAINING else "reevaluation_metrics.json"
+
+with open(REPORT_PATH / metrics_name, "w", encoding="utf-8") as file:
     json.dump(test_metrics, file, indent=4)
+
+print(f"Saved {metrics_name}.")
+
+# endregion
+
+# region Report visualization
+
+if __package__:
+    from .generate_parent_report import generate_reports
+else:
+    from generate_parent_report import generate_reports
+
+# Use the original recorded results when running evaluation only.
+# The new measurements are saved separately above.
+generate_reports()
 
 # endregion
