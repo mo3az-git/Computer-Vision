@@ -23,7 +23,7 @@ All three parent classes use `images/<subclass>/` and `masks/<subclass>/`. Birds
 
 ## CSV data dictionary
 
-All paths in the manifest are relative to the repository root. The CSV uses UTF-8, comma delimiters, and empty fields for annotations that do not apply.
+All paths in the manifest are relative to the `CVDatasetFall26/` directory. Resolve them against that directory, not the repository root. The CSV uses UTF-8, comma delimiters, and empty fields for annotations that do not apply.
 
 | Column | Meaning |
 | --- | --- |

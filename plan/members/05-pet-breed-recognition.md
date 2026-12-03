@@ -20,9 +20,17 @@ Read cat and dog rows from `CVDatasetFall26/dataset_manifest.csv`, `splits/image
 | `checkpoints/pet_original/` | Save the model trained on original images and its breed mapping. |
 | `checkpoints/pet_masked/` | Save the model trained on segmented images and its matching breed mapping. This is the exam checkpoint. |
 
+## Recommended implementation
+
+- Start with ImageNet-pretrained EfficientNet-B0, 224 x 224 RGB input and the appropriate pretrained normalization, if permitted. Use the same architecture, initial weights/configuration and shared train/val/test image IDs for the original and predicted-foreground experiments.
+- Either train separate 9-class cat and 21-class dog heads/models or a joint model with an explicit parent-constrained output. Document the choice and preserve the breed labels from `labels.json`. Use cross entropy and training-only augmentation; use validation for model selection.
+- Start the original-image baseline now. Ground-truth masks may help develop the second pipeline, but its required final evaluation uses predicted RGB foregrounds from member 2. Keep the original-image ID, preserve RGB colors, and record empty predicted masks as failures. Do not discard failed examples to inflate the comparison.
+- Report accuracy and macro F1 separately for cats and dogs, and compare both routes on the same validation and independent test image IDs. Report timing and segmentation failure coverage. Save both models and their breed decoder; use the segmented model for the exam.
+- `predict_breed(foreground_rgb, parent_class)` accepts uint8 RGB and singular `Cat` or `Dog`, returns a breed name compatible with the parent. See [shared protocol](../training-protocol.md).
+
 ## Your report evidence
 
-Write your English results section in `reports/pet_recognition/section.md` for member 6. Store the evidence in `reports/pet_recognition/original/` and `reports/pet_recognition/segmented/`. For each run, use `training.png` for a screenshot of actual training, `metrics.csv` for training and validation measurements, `timing.csv` for training and testing times, and `validation_examples.png` for labeled examples. Include extra screenshots when one image does not cover the evidence.
+Write your English results section in `reports/pet_recognition/section.md` for member 6. Store the evidence in `reports/pet_recognition/original/` and `reports/pet_recognition/segmented/`. For each run, use `training_screenshot.png` for a screenshot of actual training, `training.png` for metric curves, `metrics.csv` for training and validation measurements, `timing.csv` for training and testing times, and `validation_examples.png` for labeled examples. Include extra screenshots when one image does not cover the evidence.
 
 ## Handoff
 

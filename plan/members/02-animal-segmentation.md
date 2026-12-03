@@ -19,9 +19,18 @@ Use `CVDatasetFall26/dataset_manifest.csv`, `splits/images.csv` and `splits/labe
 | --- | --- |
 | `checkpoints/segmentation/` | Save the segmentation model and its label mapping. The output mask distinguishes background, bird, cat and dog. |
 
+## Recommended implementation
+
+- Start with U-Net and a ResNet34 encoder (ImageNet initialization if permitted). Use the shared splits and four output channels. Convert the source mask to integer targets: background 0, bird 1, cat 2, dog 3, using the manifest parent class.
+- Start at 256 x 256 and batch size appropriate to GPU memory. Apply paired geometric transformations to image and mask; use nearest-neighbor interpolation for class masks. Apply color augmentation only to the RGB image. Use cross entropy (optionally combined with Dice loss); document weights, preprocessing, and configuration.
+- There are 13 annotated empty masks (10 train, 2 val, 1 test in the shared split). Review them; do not silently treat a potentially missing annotation as a valid animal mask. Document any exclusions and their counts; keep the split files unchanged and report full-set inference failures separately.
+- Select by validation mIoU; report per-class IoU, mIoU and Dice on the independent test set. State whether background is included and how absent classes are handled.
+- `segment_animal(image_rgb, parent_class)` should return `(class_mask, foreground_rgb)`: mask H x W, uint8 IDs 0–3 at original size; foreground H x W x 3, uint8 RGB, computed from original pixels where the predicted class equals the supplied parent ID. Never recolor the foreground with mask palette values. An empty foreground remains black and is recorded as a failure downstream.
+- Share a sample call and output shapes before member 4/5 consume the model. See [shared protocol](../training-protocol.md).
+
 ## Your report evidence
 
-Write your English results section in `reports/segmentation/section.md` for member 6. Store the evidence in `reports/segmentation/`. For each run, use `training.png` for a screenshot of actual training, `metrics.csv` for training and validation measurements, `timing.csv` for training and testing times, and `validation_examples.png` for labeled examples. Include extra screenshots when one image does not cover the evidence.
+Write your English results section in `reports/segmentation/section.md` for member 6. Store the evidence in `reports/segmentation/`. For each run, use `training_screenshot.png` for a screenshot of actual training, `training.png` for metric curves, `metrics.csv` for training and validation measurements, `timing.csv` for training and testing times, and `validation_examples.png` for labeled examples. Include extra screenshots when one image does not cover the evidence.
 
 ## Handoff
 

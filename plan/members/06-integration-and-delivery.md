@@ -25,6 +25,15 @@ Read the five `src/` inference modules, model checkpoints, `splits/labels.json`,
 | `results/integrated/<image_id>/detection.jpg` | Save the predicted bounding box visualization for bird inputs. |
 | `results/integrated/bird_predictions.csv` | Write one row per bird, including agreements. Proposed fields are `image_id`, `crop_prediction`, `segmented_prediction`, and `selected_route`. |
 
+## Integration implementation checklist
+
+- Load all five inference modules using their public functions; avoid retraining when imported. Use a single RGB uint8 NumPy input convention, original image coordinates, and CPU-compatible checkpoints. Device selection should be configurable; do not require DirectML on another teammate's machine.
+- Use the shared test split for a labeled end-to-end rehearsal after freezing model and route selection. Keep test inputs untouched by model training. Report end-to-end parent and subclass correctness as well as per-stage metrics.
+- Validate interface shapes and no-detection/empty-foreground behavior with members 2–5. Save lossless ID masks (0–3) and a colorized visualization separately if needed. Record unsuccessful stages explicitly; never silently drop an input. Keep the fixed bird route even when the other route would have been correct; any fallback must be agreed and documented before test and must not obscure failures.
+- Preserve original input IDs, stable per-image output paths and one row per bird; include detection status and foreground status as extra CSV fields if helpful. Map the anchor function's zero-based candidate index to the original filename; preserve `No match`.
+- Collect exact environment and version information from each owner; document CPU/CUDA/DirectML installation alternatives rather than forcing incompatible torch packages together. Run both scripts from a clean process using only supplied checkpoints and reference data.
+- Gather actual screenshots, curves, metrics, timing, examples and independent test results from each owner. See [shared protocol](../training-protocol.md).
+
 ## Handoff
 
 Before checkpoints arrive, test folder reading and file naming on sample inputs. For the final rehearsal, use the actual saved checkpoints. Return model-specific failures to the member who owns the relevant `src/` file.

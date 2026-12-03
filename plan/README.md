@@ -21,6 +21,21 @@ Each source file has one owner. Other members import that owner’s prediction f
 
 The team chose Python scripts for training and inference. Each model owner will capture screenshots of the actual training process in the IDE or terminal and save the training and validation metrics. Each teammate will write their own results section in English. The paths and interfaces below are proposed team conventions.
 
+## Shared implementation decisions
+
+Read [the shared training and evaluation protocol](training-protocol.md) before starting. The existing member assignments and exam requirements remain unchanged. Use the exact shared splits from member 1; model recommendations are starting points, not additional assignment requirements.
+
+| Member | Recommended implementation | Key evaluation |
+| --- | --- | --- |
+| 1 | ImageNet-pretrained ResNet18, full fine-tuning, weighted cross entropy | Accuracy, per-class precision/recall/F1, confusion matrix |
+| 2 | U-Net with ResNet34 encoder, if permitted | Per-class IoU, mIoU, Dice, foreground examples |
+| 3 | YOLOv8n single-class bird detector, if permitted | Precision, recall, mAP50, mAP50-95, missed detections |
+| 4 | Siamese ResNet18 embedding network; cosine similarity | 1-shot and 5-shot, same support/query episodes for both routes; no-match rejection |
+| 5 | EfficientNet-B0 pretrained classifier, original and segmented inputs | Per-parent breed accuracy and macro F1 |
+| 6 | RGB inference interfaces and portable checkpoint loading | Both exam scripts, routing and failure handling |
+
+Member 1 has completed local parent-model training and inference tests (99.74% validation and 99.81% independent test accuracy; ResNet18). The shared CSVs and checkpoint are to be committed from the member's local working copy; this documentation update does not itself upload them.
+
 ## Repository map
 
 The existing `CVDatasetFall26/` folder is the input for all six members. The manifest links images to masks and bird boxes and flags empty masks and grayscale images. The [Fall 2026 project handout](ProjectDescriptionFall2026.pdf) lists the assignment requirements and practical exam deliverables. The following tree shows where the team would add its work, with paths relative to the Git repository root.
@@ -42,7 +57,7 @@ requirements.txt                  Project dependencies (member 6)
 
 **Read.** Start from `CVDatasetFall26/dataset_manifest.csv` and its `image_path`, `parent_class`, `subclass` and `empty_mask` columns. All three parent classes participate.
 
-**Own.** `training/prepare_splits.py`, `training/train_parent.py`, and `src/parent_classifier.py`. Produce `splits/images.csv` with one row per image and its training or validation assignment, and `splits/labels.json` with stable class labels. The split script should also write `splits/bird_species.csv` using the species selection agreed with member 4 for the unseen-species rehearsal.
+**Own.** `training/prepare_splits.py`, `training/train_parent.py`, and `src/parent_classifier.py`. Produce `splits/images.csv` with one row per image and its training, validation or test assignment, and `splits/labels.json` with stable class labels. The split script should also write `splits/bird_species.csv` using the species selection agreed with member 4 for the unseen-species rehearsal.
 
 **Hand off and verify.** Give the splits and label map to members 2–5 before training. Keep each source image and all its derived views in the same partition. Give member 6 `predict_parent(image_rgb)` and the checkpoint in `checkpoints/parent/`. Verify the saved model on held-out images. Deliver split counts and percentages, validation accuracy, labeled validation examples, timing and training screenshots in `reports/parent/`.
 
