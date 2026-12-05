@@ -1,0 +1,6 @@
+stage,seconds,notes
+initial_training,24000,Approximate duration from training logs
+resume_training,12752.47,Measured duration of resumed training session
+training_total,36752.47,Approximate total training duration
+validation_evaluation,49.06,Measured
+test_evaluation,54.08,Measured
