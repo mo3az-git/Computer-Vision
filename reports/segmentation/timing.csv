@@ -1,0 +1,6 @@
+stage,seconds,device,batch_size
+training_total,3190.88,cuda,32
+validation_total,431.4,cuda,32
+test_batched_eval,86.83,cuda,32
+test_full_inference,58.0596,cuda,1
+cpu_single_image_ms,0.16342,cpu,1

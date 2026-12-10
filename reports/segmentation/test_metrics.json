@@ -1,0 +1,81 @@
+{
+  "best_epoch": 19,
+  "best_val_miou": 0.92755,
+  "test_loss": 0.28093,
+  "test_metrics_clean_masks": {
+    "pixel_acc": 0.98165,
+    "miou": 0.92935,
+    "fg_miou": 0.91326,
+    "mdice": 0.96315,
+    "fg_mdice": 0.95464,
+    "iou_background": 0.97761,
+    "dice_background": 0.98868,
+    "iou_birds": 0.90134,
+    "dice_birds": 0.94811,
+    "iou_cats": 0.92188,
+    "dice_cats": 0.95935,
+    "iou_dogs": 0.91656,
+    "dice_dogs": 0.95647
+  },
+  "split_counts_used": {
+    "train": 11928,
+    "val": 2679,
+    "test": 2644
+  },
+  "excluded_empty_masks": {
+    "train": 10,
+    "val": 2,
+    "test": 1
+  },
+  "full_test_inference": {
+    "full_test_count": 2645,
+    "empty_foreground_count": 0,
+    "foreground_coverage": 1.0,
+    "empty_foreground_by_parent": {
+      "Birds": 0,
+      "Cats": 0,
+      "Dogs": 0
+    },
+    "total_by_parent": {
+      "Birds": 2067,
+      "Cats": 176,
+      "Dogs": 402
+    },
+    "full_test_inference_time_s": 58.0596,
+    "cpu_latency_sample_count": 150,
+    "cpu_single_image_ms": 163.42
+  },
+  "config": {
+    "architecture": "ResNet34UNet",
+    "pretrained_encoder": true,
+    "num_classes": 4,
+    "image_size": 256,
+    "batch_size": 32,
+    "epochs": 20,
+    "learning_rate": 0.0003,
+    "weight_decay": 0.0001,
+    "loss": "0.5 * CrossEntropyLoss + 0.5 * MultiClassSoftDiceLoss",
+    "optimizer": "AdamW",
+    "scheduler": "CosineAnnealingLR",
+    "seed": 42,
+    "imagenet_mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "imagenet_std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "selection_metric": "val_miou"
+  },
+  "environment": {
+    "python": "3.13.16",
+    "torch": "2.11.0+cu130",
+    "torchvision": "0.26.0+cu130",
+    "device": "cuda",
+    "gpu_name": "Tesla T4",
+    "os": "Linux-6.18.55+-x86_64-with-glibc2.39"
+  }
+}
