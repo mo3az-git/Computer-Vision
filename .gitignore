@@ -8,3 +8,4 @@ CVDatasetFall26/yolo_detection/
 
 __pycache__/
 *.pyc
+.pet_breed_cache/

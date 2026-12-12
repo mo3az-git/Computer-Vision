@@ -1,0 +1,23 @@
+{
+  "route": "original",
+  "device": "cuda:0",
+  "batch_size": 16,
+  "scores": {
+    "Cat": {
+      "images": 176,
+      "correct": 158,
+      "empty_foregrounds": 0,
+      "accuracy": 0.8977272727272727,
+      "macro_f1": 0.8969094798363092
+    },
+    "Dog": {
+      "images": 402,
+      "correct": 388,
+      "empty_foregrounds": 0,
+      "accuracy": 0.9651741293532339,
+      "macro_f1": 0.9655620225387668
+    }
+  },
+  "foregrounds": null,
+  "test_evaluation_seconds": 2.6499932300066575
+}
