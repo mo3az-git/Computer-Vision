@@ -1,0 +1,2 @@
+route,task,device,mean_ms,std_ms,repetitions
+crop,recognition,cuda,11.348476950018949,1.651955210505144,20

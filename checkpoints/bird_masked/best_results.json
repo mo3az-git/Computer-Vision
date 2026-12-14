@@ -1,0 +1,20 @@
+{
+    "epoch": 17,
+    "mean_open_accuracy": 73.135,
+    "validation": {
+        "1": {
+            "threshold": 0.7770000000000001,
+            "closed_accuracy": 80.2,
+            "known_recognition": 56.66,
+            "unknown_rejection": 80.74,
+            "open_accuracy": 68.7
+        },
+        "5": {
+            "threshold": 0.8240000000000001,
+            "closed_accuracy": 90.62,
+            "known_recognition": 72.88,
+            "unknown_rejection": 82.26,
+            "open_accuracy": 77.57000000000001
+        }
+    }
+}

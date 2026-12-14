@@ -1,0 +1,19 @@
+{
+    "route": "segmented",
+    "candidates_per_trial": 5,
+    "trials_per_condition": 1000,
+    "validation": {
+        "threshold": 0.7790000000000001,
+        "closed_accuracy": 79.2,
+        "known_recognition": 58.099999999999994,
+        "unknown_rejection": 80.9,
+        "open_accuracy": 69.5
+    },
+    "test": {
+        "threshold": 0.7790000000000001,
+        "closed_accuracy": 81.39999999999999,
+        "known_recognition": 58.699999999999996,
+        "unknown_rejection": 85.3,
+        "open_accuracy": 72.0
+    }
+}

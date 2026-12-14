@@ -1,0 +1,202 @@
+{
+  "environment": {
+    "python": "3.12.10",
+    "torch": "2.4.1+cpu",
+    "device": "cpu",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "checks": {
+    "policy.selected_route == segmented": {
+      "passed": true,
+      "detail": ""
+    },
+    "policy.recognition_thresholds": {
+      "passed": true,
+      "detail": "{'crop': 0.895, 'segmented': 0.94}"
+    },
+    "policy.matching_threshold == 0.779": {
+      "passed": true,
+      "detail": "0.7790000000000001"
+    },
+    "policy.pretrained is False": {
+      "passed": true,
+      "detail": ""
+    },
+    "inference runs on CPU in this environment": {
+      "passed": true,
+      "detail": "cpu"
+    },
+    "crop: strict checkpoint load + eval mode": {
+      "passed": true,
+      "detail": ""
+    },
+    "crop: gallery 155 species x 128-d, unit norm, finite": {
+      "passed": true,
+      "detail": "(155, 128), norm range 1.0000-1.0000"
+    },
+    "crop: species labels unique": {
+      "passed": true,
+      "detail": ""
+    },
+    "segmented: strict checkpoint load + eval mode": {
+      "passed": true,
+      "detail": ""
+    },
+    "segmented: gallery 155 species x 128-d, unit norm, finite": {
+      "passed": true,
+      "detail": "(155, 128), norm range 1.0000-1.0000"
+    },
+    "segmented: species labels unique": {
+      "passed": true,
+      "detail": ""
+    },
+    "segment_animal(image, 'Bird') -> (mask, rgb foreground)": {
+      "passed": true,
+      "detail": ""
+    },
+    "segment_animal accepts 'Birds' too (notebook 01 used it)": {
+      "passed": true,
+      "detail": ""
+    },
+    "detect_bird -> (found, bbox, crop, visualisation)": {
+      "passed": true,
+      "detail": ""
+    },
+    "recognize_bird returns species labels or Unknown on predicted views": {
+      "passed": true,
+      "detail": ""
+    },
+    "CPU-regenerated support views match stored prototypes (mean cosine >= 0.8)": {
+      "passed": true,
+      "detail": ""
+    },
+    "match_anchor returned a correct match example": {
+      "passed": true,
+      "detail": ""
+    },
+    "match_anchor returned a correct 'No match' example": {
+      "passed": true,
+      "detail": ""
+    },
+    "recognize_bird(None) == Unknown": {
+      "passed": true,
+      "detail": ""
+    },
+    "recognize_bird(all-black view) == Unknown": {
+      "passed": true,
+      "detail": ""
+    },
+    "invalid dtype raises ValueError": {
+      "passed": true,
+      "detail": ""
+    },
+    "invalid route raises ValueError": {
+      "passed": true,
+      "detail": ""
+    },
+    "match_anchor(black anchor, ...) == No match": {
+      "passed": true,
+      "detail": ""
+    },
+    "match_anchor(anchor, []) == No match": {
+      "passed": true,
+      "detail": ""
+    },
+    "match_anchor keeps original candidate indices when one candidate is invalid": {
+      "passed": true,
+      "detail": "1"
+    },
+    "mine_triplets: a!=p, same class (a,p), different class (a,n)": {
+      "passed": true,
+      "detail": "72 triplets"
+    },
+    "triplet_loss is squared-euclidean (manual value)": {
+      "passed": true,
+      "detail": ""
+    },
+    "generate_episodes is reproducible (seed 42)": {
+      "passed": true,
+      "detail": ""
+    },
+    "episodes: support and query originals are disjoint": {
+      "passed": true,
+      "detail": ""
+    },
+    "SiameseNetwork is randomly initialised (no pretrained weights)": {
+      "passed": true,
+      "detail": ""
+    }
+  },
+  "recognition_cpu_sample_base_val_60_images": {
+    "crop": {
+      "images": 60,
+      "correct": 22,
+      "unknown": 26,
+      "view_failures": 0
+    },
+    "segmented": {
+      "images": 60,
+      "correct": 14,
+      "unknown": 38,
+      "view_failures": 0
+    }
+  },
+  "support_view_consistency_cpu": {
+    "crop": {
+      "n": 20,
+      "mean_cosine_to_own_prototype": 0.9284,
+      "min": 0.7376
+    },
+    "segmented": {
+      "n": 20,
+      "mean_cosine_to_own_prototype": 0.9508,
+      "min": 0.8635
+    }
+  },
+  "anchor_matching_cpu_sample": {
+    "trials_per_condition": 25,
+    "match_correct": 17,
+    "no_match_correct": 20,
+    "examples": {
+      "match": {
+        "anchor": "Birds/images/Red_eyed_Vireo/Red_Eyed_Vireo_0026_156751.jpg",
+        "candidates": [
+          "Birds/images/Red_eyed_Vireo/Red_Eyed_Vireo_0055_157096.jpg",
+          "Birds/images/Cape_Glossy_Starling/Cape_Glossy_Starling_0069_129218.jpg",
+          "Birds/images/Cape_May_Warbler/Cape_May_Warbler_0005_163197.jpg",
+          "Birds/images/Clay_colored_Sparrow/Clay_Colored_Sparrow_0062_110908.jpg",
+          "Birds/images/Rusty_Blackbird/Rusty_Blackbird_0023_6752.jpg"
+        ],
+        "expected": 0,
+        "predicted": 0
+      },
+      "no_match": {
+        "anchor": "Birds/images/Red_eyed_Vireo/Red_Eyed_Vireo_0026_156751.jpg",
+        "candidates": [
+          "Birds/images/Cape_Glossy_Starling/Cape_Glossy_Starling_0069_129218.jpg",
+          "Birds/images/Cape_May_Warbler/Cape_May_Warbler_0005_163197.jpg",
+          "Birds/images/Clay_colored_Sparrow/Clay_Colored_Sparrow_0062_110908.jpg",
+          "Birds/images/Rusty_Blackbird/Rusty_Blackbird_0023_6752.jpg"
+        ],
+        "expected": "No match",
+        "predicted": "No match"
+      }
+    }
+  },
+  "cpu_latency_ms_batch1": {
+    "recognize_bird_crop (encode+gallery, view already prepared)": {
+      "mean_ms": 28.58,
+      "std_ms": 0.42,
+      "repetitions": 10
+    },
+    "recognize_bird_segmented (encode+gallery, view already prepared)": {
+      "mean_ms": 28.04,
+      "std_ms": 0.39,
+      "repetitions": 10
+    }
+  },
+  "summary": {
+    "checks": 30,
+    "failed": []
+  }
+}

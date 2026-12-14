@@ -1,0 +1,37 @@
+{
+    "selected_route": "segmented",
+    "architecture": "resnet18",
+    "pretrained": false,
+    "image_size": 320,
+    "embedding_size": 128,
+    "mean": [
+        0.485,
+        0.456,
+        0.406
+    ],
+    "std": [
+        0.229,
+        0.224,
+        0.225
+    ],
+    "support_shots": 5,
+    "gallery_species": 155,
+    "similarity": "cosine",
+    "recognition_thresholds": {
+        "crop": 0.895,
+        "segmented": 0.94
+    },
+    "matching_route": "segmented",
+    "matching_threshold": 0.7790000000000001,
+    "unknown_label": "Unknown",
+    "no_match_label": "No match",
+    "no_match_threshold": 0.7790000000000001,
+    "validation_mean_open_accuracy": {
+        "crop": 70.63,
+        "segmented": 73.135
+    },
+    "selection_metric": "mean_open_accuracy",
+    "tie_break": "crop",
+    "seed": 42,
+    "matching_candidates_calibration": 5
+}

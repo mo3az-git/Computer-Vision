@@ -1,0 +1,3 @@
+route,best_epoch,1_shot_closed,5_shot_closed,1_shot_open,5_shot_open,mean_open
+crop,20,80.38,81.12,69.39999999999999,71.86,70.63
+segmented,17,80.2,90.62,68.7,77.57000000000001,73.135

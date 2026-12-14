@@ -1,0 +1,31 @@
+{
+    "route": "crop",
+    "episodic_few_shot_test": {
+        "best_epoch": 20,
+        "mean_open_accuracy": 77.885,
+        "test": {
+            "1": {
+                "threshold": 0.6320000000000001,
+                "closed_accuracy": 81.47999999999999,
+                "known_recognition": 62.08,
+                "unknown_rejection": 83.39999999999999,
+                "open_accuracy": 72.74000000000001
+            },
+            "5": {
+                "threshold": 0.708,
+                "closed_accuracy": 91.24,
+                "known_recognition": 76.18,
+                "unknown_rejection": 89.88000000000001,
+                "open_accuracy": 83.03
+            }
+        }
+    },
+    "gallery_test_155_base_species": {
+        "threshold": 0.895,
+        "closed_accuracy": 63.23851203501094,
+        "known_recognition": 36.21444201312911,
+        "unknown_rejection": 80.39895923677363,
+        "open_accuracy": 58.30670062495137
+    },
+    "notes": "Verbatim values exported by 03-evaluate-bird-fewshot.ipynb. Thresholds were frozen from validation before test evaluation."
+}

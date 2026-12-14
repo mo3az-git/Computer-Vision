@@ -1,0 +1,4 @@
+route,task,device,mean_ms,std_ms,repetitions
+crop,recognition,cuda,11.348476950018949,1.651955210505144,20
+segmented,recognition,cuda,6.896531349991619,0.12134434009973803,20
+segmented,anchor_matching,cuda,26.639391799994883,0.42919134424874794,20
