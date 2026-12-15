@@ -94,6 +94,7 @@ CPU check of the committed code on the team's modules (PyTorch 2.4.1+cpu, batch 
 * Labeled validation examples: [crop](crop/validation_examples.png), [segmented](segmented/validation_examples.png).
 * Anchor matching figure: [matching_examples.png](matching_examples.png). **In this exported figure both rows are failures** (the first trial picks candidate 2 instead of candidate 0, and the no-match row accepts candidate 2). It illustrates the weakness reported below; the aggregate numbers in section 5 are the reliable measure.
 * Correct match and correct `No match` were demonstrated through the committed `match_anchor` on CPU with predicted segmented views (see `cpu_verification.json`, section `anchor_matching_cpu_sample`: 17/25 correct matches and 20/25 correct no-match decisions on 25 random validation trials each; this is a small sample, not a replacement for the 1,000-trial evaluation).
+* Successful cases: [matching_success_examples.svg](matching_success_examples.svg) visualizes the two recorded correct CPU decisions in `cpu_verification.json` using the original filenames and expected/predicted outputs. It is an evidence diagram, not a photograph montage or a new inference run. The original failure figure is retained for transparency.
 * Full logs: the saved outputs of the three notebooks in `notebooks/bird_recognition/`.
 
 ## 8. Limitations and open items
