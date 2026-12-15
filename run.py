@@ -1,5 +1,6 @@
-"""Press Run: tests test_images, then the anchor test. Put this file in the project root."""
+"""Press Run in the project root: integrated test on test_images, then the unseen-bird test."""
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -7,21 +8,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv" / "Scripts" / "python.exe"
 PY = str(VENV) if VENV.exists() else sys.executable   # own venv if present, else the current Python
-OUT = ROOT / "outputs"
+OUT = ROOT / "results" / "integrated"
 
-# remove results of the previous run
-for pattern in ("*.txt", "*_mask.png", "*_detection.png"):
-    for f in OUT.glob(pattern):
-        f.unlink()
+shutil.rmtree(OUT, ignore_errors=True)                # results of the previous run
 
-print("=== Test pipeline ===")
-subprocess.run([PY, "src/test_pipeline.py", "test_images", "outputs"], cwd=ROOT)
-for f in sorted(OUT.glob("*.txt")):
-    print(f"--- {f.stem}\n{f.read_text(encoding='utf-8')}", end="")
+print("=== Integrated test ===")
+subprocess.run([PY, "scripts/test_integrated.py", "test_images"], cwd=ROOT)
+for f in sorted(OUT.glob("*/prediction.txt")):
+    print(f"--- {f.parent.name}\n{f.read_text(encoding='utf-8')}", end="")
 
 if (ROOT / "anchor.jpg").exists() and (ROOT / "anchor_images").exists():
-    print("\n=== Anchor test ===")
-    subprocess.run([PY, "src/anchor_test.py", "anchor.jpg", "anchor_images"], cwd=ROOT)
+    print("\n=== Unseen-bird test ===")
+    subprocess.run([PY, "scripts/test_unseen_birds.py", "anchor.jpg", "anchor_images"], cwd=ROOT)
 
 if OUT.exists():
     os.startfile(OUT)
