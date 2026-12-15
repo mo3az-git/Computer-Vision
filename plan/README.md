@@ -30,11 +30,11 @@ Read [the shared training and evaluation protocol](training-protocol.md) before 
 | 1 | ImageNet-pretrained ResNet18, full fine-tuning, weighted cross entropy | Accuracy, per-class precision/recall/F1, confusion matrix |
 | 2 | U-Net with ResNet34 encoder, if permitted | Per-class IoU, mIoU, Dice, foreground examples |
 | 3 | YOLOv8n single-class bird detector, if permitted | Precision, recall, mAP50, mAP50-95, missed detections |
-| 4 | Siamese ResNet18 embedding network; cosine similarity | 1-shot and 5-shot, same support/query episodes for both routes; no-match rejection |
+| 4 | Siamese ResNet18 from scratch; squared-Euclidean triplet loss (margin 0.3); cosine similarity | 1-shot and 5-shot, same support/query episodes for both routes; no-match rejection |
 | 5 | EfficientNet-B0 pretrained classifier, original and segmented inputs | Per-parent breed accuracy and macro F1 |
 | 6 | RGB inference interfaces and portable checkpoint loading | Both exam scripts, routing and failure handling |
 
-Member 1 has completed local parent-model training and inference tests (99.74% validation and 99.81% independent test accuracy; ResNet18). The shared CSVs and checkpoint are to be committed from the member's local working copy; this documentation update does not itself upload them.
+Member 1 has committed the shared splits, parent checkpoint, inference code and report (99.74% validation and 99.81% independent test accuracy; ResNet18). Member 4 has committed both triplet-loss checkpoints, support galleries, Python modules, notebooks, frozen policy and report; segmented was selected by validation (73.135% vs 70.63% mean open accuracy). The recorded CPU verification passed 30 checks. Authentic training screenshots remain outstanding for these tasks; integration and final delivery remain member 6's responsibility.
 
 ## Repository map
 
