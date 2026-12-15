@@ -1,10 +1,12 @@
 """Press Run: tests test_images, then the anchor test. Put this file in the project root."""
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-PY = str(ROOT / ".venv" / "Scripts" / "python.exe")   # works whatever Python VS uses
+VENV = ROOT / ".venv" / "Scripts" / "python.exe"
+PY = str(VENV) if VENV.exists() else sys.executable   # own venv if present, else the current Python
 OUT = ROOT / "outputs"
 
 # remove results of the previous run
