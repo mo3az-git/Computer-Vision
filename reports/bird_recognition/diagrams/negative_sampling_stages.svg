@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 300" width="920" height="300" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e3a8a"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#047857"/>
+    </marker>
+  </defs>
+
+  <rect width="920" height="300" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="460" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Two-Stage Online Distance-Weighted Negative Sampling with Uniform Fallback</text>
+
+  <!-- Step 1: Balanced batch -->
+  <rect x="20" y="54" width="160" height="86" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="100" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e3a8a">1. Balanced Batch</text>
+  <text x="100" y="94" text-anchor="middle" font-size="10" fill="#334155">24 species × 6 images</text>
+  <text x="100" y="109" text-anchor="middle" font-size="10" fill="#334155">= 144 unique images</text>
+  <text x="100" y="126" text-anchor="middle" font-size="9.5" fill="#475569">720 ordered (A, P) pairs</text>
+
+  <!-- Step 2: Distance Matrix -->
+  <rect x="206" y="54" width="176" height="86" rx="6" fill="#ffffff" stroke="#1e40af" stroke-width="1.5"/>
+  <text x="294" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">2. FP32 Distance Matrix</text>
+  <text x="294" y="94" text-anchor="middle" font-size="10" fill="#334155">d = ‖z_A − z_N‖₂ ∈ [0.5, 1.999]</text>
+  <text x="294" y="110" text-anchor="middle" font-size="9.5" fill="#334155">Exclude same-species (A, P)</text>
+  <text x="294" y="126" text-anchor="middle" font-size="9.5" fill="#475569">Compute hypersphere log-weights</text>
+
+  <!-- Decision 1: Primary -->
+  <rect x="412" y="48" width="236" height="62" rx="6" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+  <text x="530" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">Stage 1: Primary (d &lt; 1.1)</text>
+  <text x="530" y="84" text-anchor="middle" font-size="9.8" fill="#1e293b">Any negative with d(A, N) &lt; 1.1?</text>
+  <text x="530" y="99" text-anchor="middle" font-size="9.5" fill="#047857">Observed: 79.4%–100% of anchors</text>
+
+  <!-- Decision 2: Secondary -->
+  <rect x="412" y="130" width="236" height="62" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+  <text x="530" y="150" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">Stage 2 Fallback (d &lt; 1.4)</text>
+  <text x="530" y="166" text-anchor="middle" font-size="9.8" fill="#1e293b">Primary empty, d(A, N) &lt; 1.4?</text>
+  <text x="530" y="181" text-anchor="middle" font-size="9.5" fill="#b45309">Observed: 0.0%–20.6% of anchors</text>
+
+  <!-- Decision 3: Uniform -->
+  <rect x="412" y="212" width="236" height="62" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+  <text x="530" y="232" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">Stage 3 Fallback (Uniform)</text>
+  <text x="530" y="248" text-anchor="middle" font-size="9.8" fill="#1e293b">Both distance filters empty</text>
+  <text x="530" y="263" text-anchor="middle" font-size="9.5" fill="#b91c1c">Observed: 0.00% across all 30 epochs</text>
+
+  <!-- Step 4: Weighted Sampling & Loss -->
+  <rect x="692" y="64" width="208" height="196" rx="6" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.5"/>
+  <text x="796" y="88" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e3a8a">3. Sample N &amp; Loss</text>
+  <text x="796" y="110" text-anchor="middle" font-size="9.8" fill="#334155">Softmax over valid log-weights:</text>
+  <text x="796" y="128" text-anchor="middle" font-size="9.2" fill="#0f172a">(2−D)·ln(d) − ((D−3)/2)·ln(1−d²/4)</text>
+  <line x1="708" y1="142" x2="884" y2="142" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="796" y="162" text-anchor="middle" font-size="9.8" fill="#334155">Multinomial draw → N per (A, P)</text>
+  <text x="796" y="179" text-anchor="middle" font-size="9.8" fill="#334155">720 triplets per batch step</text>
+  <rect x="708" y="196" width="176" height="48" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="796" y="216" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e3a8a">L = max(d(A,P)² − d(A,N)²</text>
+  <text x="796" y="232" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1e3a8a">+ 0.3, 0)</text>
+
+  <!-- Connectors -->
+  <line x1="180" y1="97" x2="206" y2="97" stroke="#1e3a8a" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="382" y1="80" x2="412" y2="80" stroke="#1e3a8a" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="530" y1="110" x2="530" y2="130" stroke="#b91c1c" stroke-width="1.5" marker-end="url(#arr-red)"/>
+  <text x="546" y="123" font-size="9" font-weight="700" fill="#b91c1c">No</text>
+  <line x1="530" y1="192" x2="530" y2="212" stroke="#b91c1c" stroke-width="1.5" marker-end="url(#arr-red)"/>
+  <text x="546" y="205" font-size="9" font-weight="700" fill="#b91c1c">No</text>
+
+  <line x1="648" y1="79" x2="692" y2="112" stroke="#047857" stroke-width="1.5" marker-end="url(#arr-green)"/>
+  <text x="668" y="84" font-size="9" font-weight="700" fill="#047857">Yes</text>
+  <line x1="648" y1="161" x2="692" y2="161" stroke="#047857" stroke-width="1.5" marker-end="url(#arr-green)"/>
+  <text x="668" y="154" font-size="9" font-weight="700" fill="#047857">Yes</text>
+  <line x1="648" y1="243" x2="692" y2="210" stroke="#1e3a8a" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- Footnote -->
+  <text x="195" y="200" text-anchor="middle" font-size="9.5" fill="#475569">D = 128 embedding dims</text>
+  <text x="195" y="216" text-anchor="middle" font-size="9.5" fill="#475569">AMP forward → FP32 mine</text>
+</svg>

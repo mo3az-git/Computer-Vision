@@ -11,11 +11,12 @@ For every image it writes, under <output_dir>/<image_id>/:
     detection.jpg   detection visualization (birds only)
 and <output_dir>/predictions.csv (every image) and bird_predictions.csv (birds).
 
-For bird images, pass --reference-dir or set BIRD_REFERENCE_DIR to a folder of
-species-named reference subfolders (species_name/image.jpg).
+For bird images, pass --reference-dir, set BIRD_REFERENCE_DIR, or use the bundled
+bird_references/ folder of species-named reference subfolders (species_name/image.jpg).
 """
 import argparse
 import csv
+import os
 import sys
 import time
 from pathlib import Path
@@ -44,9 +45,23 @@ def selected_route():
     return policy.get("selected_route") or policy.get("matching_route", "crop")
 
 
+def resolve_reference_dir(reference_dir=None):
+    """Resolve explicit --reference-dir, BIRD_REFERENCE_DIR, or bundled bird_references/."""
+    if reference_dir:
+        return str(reference_dir)
+    env_dir = os.environ.get("BIRD_REFERENCE_DIR")
+    if env_dir:
+        return env_dir
+    default_dir = ROOT / "bird_references"
+    if default_dir.is_dir():
+        return str(default_dir)
+    return None
+
+
 def predict_image(image, reference_dir=None):
     """image: RGB uint8 array (H, W, 3). Returns a dict, see keys below."""
     route = selected_route()
+    resolved_refs = resolve_reference_dir(reference_dir)
     animal = predict_parent(image)
     mask, foreground = segment_animal(image, animal)
     result = {"parent": animal, "mask": mask, "visualization": None,
@@ -59,10 +74,10 @@ def predict_image(image, reference_dir=None):
         result["detection_found"] = bool(found)
         # a missing crop or an empty foreground gives "Unknown"; no fallback for birds
         result["crop_prediction"] = recognize_bird(
-            crop if found else None, "crop", reference_dir=reference_dir
+            crop if found else None, "crop", reference_dir=resolved_refs
         )
         result["segmented_prediction"] = recognize_bird(
-            foreground, "segmented", reference_dir=reference_dir
+            foreground, "segmented", reference_dir=resolved_refs
         )
         result["label"] = result[f"{route}_prediction"]
     else:
@@ -92,6 +107,7 @@ def save(out_dir, image_id, result):
 def main(images_dir, output_dir=None, reference_dir=None):
     out_dir = Path(output_dir) if output_dir else ROOT / "results" / "integrated"
     out_dir.mkdir(parents=True, exist_ok=True)
+    resolved_refs = resolve_reference_dir(reference_dir)
     files = sorted(p for p in Path(images_dir).iterdir() if p.suffix.lower() in EXTS)
     rows, start = [], time.time()
     for path, image_id in zip(files, image_ids(files)):
@@ -100,7 +116,7 @@ def main(images_dir, output_dir=None, reference_dir=None):
         try:
             with Image.open(path) as im:
                 image = np.array(im.convert("RGB"))
-            result = predict_image(image, reference_dir=reference_dir)
+            result = predict_image(image, reference_dir=resolved_refs)
             save(out_dir, image_id, result)
             row.update(parent=result["parent"], prediction=result["label"],
                        crop_prediction=result["crop_prediction"],

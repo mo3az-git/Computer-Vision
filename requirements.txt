@@ -6,3 +6,6 @@ ultralytics>=8.0
 opencv-python
 numpy
 pillow
+pandas
+scikit-learn
+matplotlib
