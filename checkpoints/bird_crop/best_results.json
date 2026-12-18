@@ -1,20 +1,22 @@
 {
-    "epoch": 20,
-    "mean_open_accuracy": 70.63,
+    "epoch": 22,
+    "mean_open_accuracy": 77.815,
     "validation": {
         "1": {
-            "threshold": 0.6320000000000001,
-            "closed_accuracy": 80.38,
-            "known_recognition": 61.94,
-            "unknown_rejection": 76.86,
-            "open_accuracy": 69.39999999999999
+            "threshold": 0.4830000000000001,
+            "closed_accuracy": 82.72,
+            "known_recognition": 66.78,
+            "unknown_rejection": 79.66,
+            "open_accuracy": 73.22,
+            "roc_auc": 0.84675082
         },
         "5": {
-            "threshold": 0.708,
-            "closed_accuracy": 81.12,
-            "known_recognition": 69.06,
-            "unknown_rejection": 74.66000000000001,
-            "open_accuracy": 71.86
+            "threshold": 0.5720000000000001,
+            "closed_accuracy": 92.9,
+            "known_recognition": 79.10000000000001,
+            "unknown_rejection": 85.72,
+            "open_accuracy": 82.41,
+            "roc_auc": 0.91043322
         }
     }
 }

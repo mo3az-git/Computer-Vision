@@ -1,0 +1,5 @@
+split,route,total,route_valid,common_valid,excluded,species
+val,crop,1176,1172,1172,4,20
+val,segmented,1176,1176,1172,4,20
+test,crop,1153,1153,1153,0,20
+test,segmented,1153,1153,1153,0,20

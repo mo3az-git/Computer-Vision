@@ -1,2 +1,7 @@
-route,task,device,mean_ms,std_ms,repetitions
-crop,recognition,cuda,11.348476950018949,1.651955210505144,20
+stage,seconds,device
+train_30_epochs,8222.4,cuda:Tesla T4
+train_plus_val_30_epochs,8448.56,cuda:Tesla T4
+val_encoding_1172_images,9.6775,cuda
+test_encoding_1153_images,4.9507,cuda
+single_image_mean_20_runs,0.009928,cuda
+anchor_10_mean_20_runs,0.035347,cuda

@@ -1,108 +1,82 @@
-﻿# Part D: Bird species recognition and anchor matching
+# Part D: Bird species recognition and anchor matching
 
-All numbers below are copied from the exported notebook outputs in this repository (`notebooks/bird_recognition/`, `reports/bird_recognition/`). Nothing was re-trained for this write-up.
+## Data and protocol
+All bird experiments use the shared team partitions in [images.csv](../../splits/images.csv) and [bird_species.csv](../../splits/bird_species.csv) (195 species, 11,431 images under `CVDatasetFall26/`, seed 42). Two predicted-view pipelines are prepared and evaluated independently: YOLOv8n bounding-box crops (Member 3) and ResNet34-UNet RGB foregrounds on black (Member 2), each resized to 320 × 320 PNG ([01-prepare-bird-views.ipynb](../../notebooks/bird_recognition/01-prepare-bird-views.ipynb)).
 
-## 1. Task and data
+### Bird Dataset Split (`splits/bird_species.csv`, `splits/images.csv`)
 
-* `recognize_bird(view_rgb, route)` names the species of a prepared bird view (`route` is `crop` or `segmented`) against a labeled 155-species gallery and returns `Unknown` when the best cosine similarity is below the route threshold.
-* `match_anchor(anchor_rgb, candidates)` takes original RGB images, prepares them with the fixed route, and returns the zero-based index of the best candidate or `No match`. It uses no fixed-class head.
-* Views are **predicted**, not ground truth: crops come from the member 3 YOLOv8n detector and segmented RGB foregrounds (original colors on black) from the member 2 ResNet34-UNet (`01-prepare-bird-views.ipynb`). Views are saved at 320 × 320 and keep the original image ID and split.
+| Species group | Species | Total images | Shared split breakdown (train / val / test) | Valid crops | Valid segmented | Used in Part D |
+|---|---:|---:|---|---:|---:|---|
+| Base | 155 | 9,102 | 7,269 / 919 / 914 | 9,099 | 9,102 | Recognition training (min 40 imgs/species; all valid base images) |
+| Validation (unseen) | 20 | 1,176 | 0 / 1,176 / 0 | 1,172 | 1,176 | Common valid set of 1,172 images for checkpoint, route & threshold selection |
+| Test (unseen) | 20 | 1,153 | 0 / 0 / 1,153 | 1,153 | 1,153 | Held-out common valid set (1,153 images) for final frozen evaluation |
+| **Total** | **195** | **11,431** | **7,269 / 2,095 / 2,067** | **11,424** | **11,431** | Zero species overlap across Base, Validation, and Test |
 
-| Route | Bird images | Valid views | Failures (counted in all evaluations) | View preparation time (Kaggle GPU) |
-| --- | ---: | ---: | --- | ---: |
-| crop | 11,431 | 11,424 (99.94%) | 7 `missing_detection` (2 base-train, 1 base-val, 4 val-species) | 1,014.66 s |
-| segmented | 11,431 | 11,431 (100%) | none | 344.18 s |
+Base-species image-level validation/test partitions were included in this recognition training; they are not independent recognition test sets. Four validation images with missing detections are excluded from both routes in [coverage.csv](coverage.csv) so paired validation comparison uses identical denominators (1,172 images).
 
-Splits follow the shared `splits/` files. Only `species_split=base`, `split=train` images update weights (crop: 7,267 images, segmented: 7,269 images, 155 species, at least 32 images per species). The 20 validation species (1,176 validation images; 1,172 valid crops) are used for model, route and threshold selection. The 20 test species (1,153 images, all views valid) and the base-species test images were used only after everything was frozen.
+### Predicted Bird View Preparation (`01-prepare-bird-views.ipynb` / `training/prepare_bird_views.py`)
 
-## 2. Model and training (from scratch)
+| Route | Source model | Input images | Valid views | Failures | Output format | Prep time (Kaggle CUDA) |
+|---|---|---:|---:|---|---|---:|
+| Crop | YOLOv8n (Member 3) | 11,431 | 11,424 (99.94%) | 7 `missing_detection` (2 base-train, 1 base-val, 4 val-species, 0 test-species) | 320 × 320 RGB PNG | 1,014.66 s |
+| Segmented | ResNet34-UNet (Member 2) | 11,431 | 11,431 (100.00%) | 0 `empty_foreground` | 320 × 320 RGB PNG (black background) | 344.18 s |
 
-| Item | Setting |
-| --- | --- |
-| Network | Siamese ResNet18 with shared weights, `weights=None`, `fc` replaced by a 128-d projection, L2-normalised (11,242,176 parameters) |
-| Pretrained weights | None (neither the backbone nor anything else) |
-| Loss | Squared-Euclidean triplet loss, margin 0.3 |
-| Mining | Online distance-weighted negative sampling (distance range clamped to 0.5–1.999, negatives closer than 1.4; uniform fallback), all valid anchor–positive pairs per batch |
-| Batches | Class-balanced: 24 species × 4 images = 96, 228 steps per epoch |
-| Optimiser | AdamW, lr 3e-4, weight decay 0.01, MultiStepLR (milestones 10, 15, γ 0.5), mixed precision on CUDA |
-| Input | 320 × 320, ImageNet mean/std; training augmentation: horizontal flip, affine (±10°, 5% shift, scale 0.85–1.05), color jitter (0.15/0.15/0.1) |
-| Epochs / seed | 20 per route, seed 42, identical recipe for both routes |
-| Hardware | Kaggle Tesla T4, PyTorch 2.11.0+cu130 |
-| Checkpoint rule | Best validation mean open-set accuracy (average of 1-shot and 5-shot) |
+## Training
+Siamese ResNet18, no pretrained weights; 128-dimensional L2-normalized embeddings, 320 x 320 RGB input, ImageNet normalization. Squared-Euclidean triplet loss (margin 0.3), distance-weighted negative sampling below 1.1, fallback below 1.4, then uniform different-species fallback. Balanced batch: 24 species x 6 images = 144; 190 batches per epoch, 720 ordered anchor-positive triplets per batch. Per-species shuffled queues without duplicate images within a batch. AdamW (initial LR 0.0003, weight decay 0.01), MultiStepLR milestones 15 and 25, gamma 0.5. 30 epochs per route, seed 42; two independent CUDA workers on Kaggle Tesla T4 x2. Training augmentation: horizontal flip, affine (+/-10 degrees, 5% translation, scale 0.85-1.05), color jitter (0.15, 0.15, 0.1). Evaluation uses deterministic transforms.
 
-Validation uses fixed seeded 5-way episodes (200 episodes, 5 queries per known species, 25 queries from 5 other species as unknown). Support and query images are different originals. Similarity is cosine against the mean support embedding. The rejection threshold maximises `(known recognition + unknown rejection) / 2` on validation only.
+| Route | Selected epoch | Selected training loss | Margin accuracy (%) | Last training loss | Last margin accuracy (%) | Train time (s) | Total epoch time (train + validation, s) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Crop | 22 | 0.0839 | 68.04 | 0.0326 | 85.13 | 8222.40 | 8448.56 |
+| Segmented | 26 | 0.0822 | 69.76 | 0.0560 | 77.93 | 7205.94 | 7385.09 |
 
-Training code: `training/train_bird_fewshot.py` (same recipe, import-safe) and `notebooks/bird_recognition/02-train-bird-fewshot.ipynb` (the run that produced the checkpoints, with all epoch logs saved in its outputs).
+Times are summed directly from per-epoch records in [crop/metrics.csv](crop/metrics.csv) and [segmented/metrics.csv](segmented/metrics.csv); workers ran concurrently. Checkpoints were selected by maximum mean validation open accuracy (77.815% crop; 76.30% segmented). The selected primary route is `crop`, fixed on validation in [policy.json](../../checkpoints/bird_recognition/policy.json).
 
-## 3. Route comparison on validation
+## Validation and calibration
+200 fixed 5-way episodes per shot (1 or 5 supports per known class, five queries per class, five unknown classes); 5,000 known and 5,000 unknown query observations per shot. Support and query images are disjoint within each episode. These observations reuse images across episodes. Cosine similarity is computed against L2-normalized mean support embeddings. The threshold sweep has 2,001 values from -1 to 1, step 0.001. Open accuracy is (K+U)/2; H-score is 2KU/(K+U), where K is correct known recognition and U unknown rejection. Thresholds maximize H-score on validation, ties resolved toward the higher threshold. No test-based tuning.
 
-Same validation species, same seeded episodes, same denominators.
+| Route | Shot | Threshold | Closed % | Known % | Unknown % | Open % | H-score % | ROC-AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Crop | 1 | 0.472 | 82.72 | 68.08 | 78.10 | 73.09 | 72.75 | 0.8468 |
+| Crop | 5 | 0.558 | 92.90 | 80.66 | 84.02 | 82.34 | 82.31 | 0.9104 |
+| Segmented | 1 | 0.523 | 82.04 | 65.92 | 76.04 | 70.98 | 70.62 | 0.8348 |
+| Segmented | 5 | 0.609 | 91.46 | 79.80 | 82.26 | 81.03 | 81.01 | 0.9008 |
 
-| Route | Best epoch | 1-shot closed | 5-shot closed | 1-shot open | 5-shot open | Mean open (selection metric) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| crop | 20 | 80.38% | 81.12% | 69.40% | 71.86% | 70.63% |
-| **segmented** | 17 | 80.20% | **90.62%** | 68.70% | **77.57%** | **73.135%** |
+## Independent test: frozen H-score thresholds
+| Route | Shot | Threshold | Closed % | Known % | Unknown % | Open % | H-score % | ROC-AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Crop | 1 | 0.472 | 85.10 | 72.40 | 79.00 | 75.70 | 75.56 | 0.8750 |
+| Crop | 5 | 0.558 | 93.84 | 85.48 | 88.82 | 87.15 | 87.12 | 0.9478 |
+| Segmented | 1 | 0.523 | 83.42 | 65.24 | 86.02 | 75.63 | 74.20 | 0.8662 |
+| Segmented | 5 | 0.609 | 93.18 | 80.42 | 92.24 | 86.33 | 85.93 | 0.9450 |
 
-Training-set behaviour at the last official epoch (training margin accuracy, i.e. positive closer than negative by the margin): crop 52.15% (epoch 20), segmented 37.97% (epoch 20; 28.67% at selected epoch 17). Curves: [crop](crop/training.png), [segmented](segmented/training.png). Per-epoch data: [crop](crop/metrics.csv), [segmented](segmented/metrics.csv).
+Mean test open accuracy: crop 81.425%; segmented 80.98%. Crop recognizes known types more accurately in these tests; segmented rejects more unknowns.
 
-**Selected route: `segmented`**, fixed in `checkpoints/bird_recognition/policy.json` before any test evaluation, by the predeclared validation metric (highest mean open-set accuracy; tie rule would have been `crop`, not needed).
+## Individual anchor matching
+For N distinct candidate species, one image per species; match or No match. For N=2,10,15, 1,000 match trials and 1,000 no-match trials per split and route. N=5 reuses 5-way 1-shot episodes. Thresholds calibrated on validation only.
 
-Note on the crop log: the crop run was continued for three extra epochs (21–23, mean open 69.285 / 69.165 / 68.235, no improvement). They are **not** part of the official run (20 epochs, the same budget as the segmented route, and the saved weights are the epoch-20 best). They are kept separately in [crop/metrics_supplementary_epochs_21_23.csv](crop/metrics_supplementary_epochs_21_23.csv).
+| Route | N | Threshold | Closed % | Known % | Unknown % | Open % | H-score % | AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Crop | 2 | 0.424 | 94.00 | 81.50 | 85.50 | 83.50 | 83.45 | 0.9208 |
+| Crop | 5 | 0.472 | 85.10 | 72.40 | 79.00 | 75.70 | 75.56 | 0.8750 |
+| Crop | 10 | 0.535 | 77.00 | 62.30 | 78.10 | 70.20 | 69.31 | 0.8427 |
+| Crop | 15 | 0.580 | 72.80 | 57.30 | 80.20 | 68.75 | 66.84 | 0.8090 |
+| Segmented | 2 | 0.412 | 93.60 | 80.50 | 85.20 | 82.85 | 82.78 | 0.9176 |
+| Segmented | 5 | 0.523 | 83.42 | 65.24 | 86.02 | 75.63 | 74.20 | 0.8662 |
+| Segmented | 10 | 0.569 | 75.20 | 58.70 | 83.80 | 71.25 | 69.04 | 0.8324 |
+| Segmented | 15 | 0.620 | 70.10 | 48.60 | 84.00 | 66.30 | 61.57 | 0.8119 |
 
-## 4. Frozen thresholds (all calibrated on validation)
+Candidate counts not calibrated directly use piecewise-linear interpolation (clamped to endpoint thresholds), a deployment heuristic rather than a measured result. Multiple images of the same class may change score distributions.
 
-| Setting | Value | Calibrated on |
-| --- | ---: | --- |
-| Crop recognition threshold | 0.895 | 919 base-species val images (known) + 1,176 val-species images (unknown) vs the 155-species gallery |
-| Segmented recognition threshold | 0.940 | same data |
-| Anchor-matching threshold (segmented route) | 0.779 | 1,000 trials with 5 candidates on validation species |
+## Timing and evidence
+Single prepared-image encoding (20 repetitions, CUDA): crop 9.93 ms; segmented 5.44 ms. Anchor + 10 prepared candidates: 35.35 / 35.34 ms. Encoding 1,153 test images: 4.95 / 3.48 s. Excludes detector and segmentation runtime.
 
-Gallery: 5 labeled support images per base species (775 images, the same originals for both routes, drawn from base-train with seed 42), stored as class prototypes in `checkpoints/bird_crop/support_gallery.npz` and `checkpoints/bird_masked/support_gallery.npz`, with the source images listed in `support_manifest.csv`.
+## Artifacts and evidence
+- **Code**: [prepare_bird_views.py](../../training/prepare_bird_views.py), [train_bird_fewshot.py](../../training/train_bird_fewshot.py), [evaluate_bird_fewshot.py](../../training/evaluate_bird_fewshot.py), [bird_model.py](../../src/bird_model.py), [bird_recognition.py](../../src/bird_recognition.py)
+- **Notebooks**: [01-prepare-bird-views.ipynb](../../notebooks/bird_recognition/01-prepare-bird-views.ipynb), [02-train-bird-fewshot-dual-t4.ipynb](../../notebooks/bird_recognition/02-train-bird-fewshot-dual-t4.ipynb), [03-final-few-shot-test.ipynb](../../notebooks/bird_recognition/03-final-few-shot-test.ipynb)
+- **Checkpoints and policy**: [bird_crop](../../checkpoints/bird_crop/best_model.pth), [bird_masked](../../checkpoints/bird_masked/best_model.pth), [policy.json](../../checkpoints/bird_recognition/policy.json)
+- **Tables and JSON**: [route_comparison.csv](route_comparison.csv), [best_calibration_comparison.csv](best_calibration_comparison.csv), [coverage.csv](coverage.csv), [validation_calibration.csv](validation_calibration.csv), [test_comparison.csv](test_comparison.csv), [matching_comparison.csv](matching_comparison.csv), [inference_times.csv](inference_times.csv), [training_time.csv](training_time.csv), [test_results.json](test_results.json), [frozen_thresholds.json](frozen_thresholds.json)
+- **Summary figures**: [fewshot_comparison.png](fewshot_comparison.png), [anchor_candidate_count.png](anchor_candidate_count.png), [roc_1shot.png](roc_1shot.png), [roc_5shot.png](roc_5shot.png)
+- **Per-route evidence**: [crop/](crop/training.png), [crop timing](crop/timing.csv), [crop match example](crop/crop_example_correct_match.png), [crop no-match example](crop/crop_example_correct_no_match.png); [segmented/](segmented/training.png), [segmented timing](segmented/timing.csv), [segmented match example](segmented/segmented_example_correct_match.png), [segmented no-match example](segmented/segmented_example_correct_no_match.png)
 
-## 5. Independent test results (thresholds frozen)
-
-**Few-shot episodes on the 20 unseen test species** ([test_comparison.csv](test_comparison.csv)):
-
-| Route | Shots | Threshold | Closed acc. | Known recognition | Unknown rejection | Open acc. |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| crop | 1 | 0.632 | 81.48% | 62.08% | 83.40% | 72.74% |
-| crop | 5 | 0.708 | 91.24% | 76.18% | 89.88% | 83.03% |
-| segmented | 1 | 0.777 | 81.88% | 58.24% | 86.28% | 72.26% |
-| segmented | 5 | 0.824 | 91.08% | 73.84% | 89.92% | 81.88% |
-
-Mean open accuracy: crop 77.89%, segmented 77.07%. Unseen-species episodes use the per-shot validation thresholds above, not the gallery thresholds.
-
-**155-species gallery recognition** (the function `recognize_bird` uses; 914 base-species test images as known, 1,153 test-species images as unknown; [gallery_test_comparison.csv](gallery_test_comparison.csv)):
-
-| Route | Threshold | Closed acc. | Known recognition | Unknown rejection | Open acc. |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| crop | 0.895 | 63.24% | 36.21% | 80.40% | 58.31% |
-| segmented (selected) | 0.940 | 59.08% | 25.27% | 83.09% | 54.18% |
-
-**Anchor matching** on unseen test species, segmented route, 5 candidates, 1,000 trials per condition ([matching_results.json](matching_results.json)): validation open accuracy 69.5%; test closed accuracy 81.4%, known (a correct candidate is present and accepted) 58.7%, rejection when no candidate matches 85.3%, open accuracy 72.0%.
-
-## 6. Timing
-
-Measured on the Kaggle Tesla T4, batch size 1, 20 repetitions, model already loaded and view already prepared ([timing.csv](timing.csv)): crop recognition 11.35 ± 1.65 ms, segmented recognition 6.90 ± 0.12 ms, anchor matching (6 images, segmented) 26.64 ± 0.43 ms.
-
-Training loop time per route (excludes validation; from `metrics.csv`, [training_time.csv](training_time.csv)): crop 2,371.74 s in total (118.59 s per epoch), segmented 2,007.72 s (100.39 s per epoch).
-
-CPU check of the committed code on the team's modules (PyTorch 2.4.1+cpu, batch size 1, 10 repetitions, view already prepared, [cpu_verification.json](cpu_verification.json)): `recognize_bird` 28.58 ± 0.42 ms (crop) and 28.04 ± 0.39 ms (segmented).
-
-## 7. Examples and evidence
-
-* Labeled validation examples: [crop](crop/validation_examples.png), [segmented](segmented/validation_examples.png).
-* Anchor matching figure: [matching_examples.png](matching_examples.png). **In this exported figure both rows are failures** (the first trial picks candidate 2 instead of candidate 0, and the no-match row accepts candidate 2). It illustrates the weakness reported below; the aggregate numbers in section 5 are the reliable measure.
-* Correct match and correct `No match` were demonstrated through the committed `match_anchor` on CPU with predicted segmented views (see `cpu_verification.json`, section `anchor_matching_cpu_sample`: 17/25 correct matches and 20/25 correct no-match decisions on 25 random validation trials each; this is a small sample, not a replacement for the 1,000-trial evaluation).
-* Successful cases: [matching_success_examples.svg](matching_success_examples.svg) visualizes the two recorded correct CPU decisions in `cpu_verification.json` using the original filenames and expected/predicted outputs. It is an evidence diagram, not a photograph montage or a new inference run. The original failure figure is retained for transparency.
-* Full logs: the saved outputs of the three notebooks in `notebooks/bird_recognition/`.
-
-## 8. Limitations and open items
-
-* **No `training_screenshot.png`.** The project convention asks for an actual IDE/terminal screenshot of training. None was exported with the artifacts, and none was fabricated. The epoch-by-epoch training logs exist only as saved notebook output (`02-train-bird-fewshot.ipynb`) and in `metrics.csv`. A real screenshot of the notebook training output should be added by the author if the course requires it.
-* **Gallery recognition is weak.** With thresholds tuned for open-set accuracy, only 36.21% (crop) and 25.27% (segmented) of known base-species test images are recognised, while 80–83% of unseen species are correctly rejected. Most failures are rejections of known species, because the thresholds (0.895 / 0.94) sit high in the cosine range.
-* **Route choice depends on the metric.** `segmented` wins the predeclared validation episode metric (73.135 vs 70.63) and 5-shot closed accuracy, but `crop` is slightly better on the validation gallery calibration (open 59.02% vs 55.16%) and on both test tables (episodes 77.89% vs 77.07%, gallery 58.31% vs 54.18%). The route was fixed from validation before test, as the protocol requires, and was not changed afterwards.
-* The selected segmented route depends on the member 2 mask quality. Empty foregrounds and missing detections make the functions return `Unknown` / `No match`; they are never dropped silently.
-* The supplied `matching_examples.png` shows failure cases (see section 7).
-* The prepared-view ZIP (1.88 GB) and the dataset are not committed. `01-prepare-bird-views.ipynb` regenerates the views from the team's detector and segmentation checkpoints.
-* Training times above exclude validation; no test-time wall-clock beyond the latency table was recorded.
+## Integration and limitations
+The exam script accepts raw images and prepares the selected view using the team's detector or segmentation model. Both routes are retained. Named subclass recognition requires explicitly supplied labeled reference images (`BIRD_REFERENCE_DIR`); the project does not specify a fixed 155-species gallery. The named-reference interface returns the best class by default (closed-set), or applies a separately calibrated threshold explicitly provided by the caller. The anchor threshold must not be reused for an arbitrary labeled reference gallery. No independent base-species or whole-pipeline recognition accuracy is claimed. End-to-end verification requires the actual reference set and all team checkpoints. The segmented validation curve fluctuates; the best checkpoint is retained and the cause was not investigated.

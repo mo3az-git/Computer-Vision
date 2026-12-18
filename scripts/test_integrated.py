@@ -1,16 +1,20 @@
 """Integrated exam script.
 
-Usage: python scripts/test_integrated.py <images_dir> [output_dir]
+Usage: python scripts/test_integrated.py <images_dir> [output_dir] [--reference-dir <dir>]
 
 For every image it writes, under <output_dir>/<image_id>/:
     prediction.txt  line 1: parent class (Bird/Cat/Dog)
-                    line 2: breed, or bird species from the fixed selected route
+                    line 2: breed, or bird species from the fixed selected route (crop)
                     line 3 (birds only): both routes, "crop: X | segmented: Y"
     mask.png        colorized segmentation mask (black, red, green, blue)
     mask_ids.png    lossless ID mask (0 background, 1 bird, 2 cat, 3 dog)
     detection.jpg   detection visualization (birds only)
 and <output_dir>/predictions.csv (every image) and bird_predictions.csv (birds).
+
+For bird images, pass --reference-dir or set BIRD_REFERENCE_DIR to a folder of
+species-named reference subfolders (species_name/image.jpg).
 """
+import argparse
 import csv
 import sys
 import time
@@ -36,10 +40,11 @@ FIELDS = ["image_id", "parent", "prediction", "crop_prediction", "segmented_pred
 
 def selected_route():
     """Bird route fixed from validation in checkpoints/bird_recognition/policy.json."""
-    return load_policy().get("matching_route", "segmented")
+    policy = load_policy()
+    return policy.get("selected_route") or policy.get("matching_route", "crop")
 
 
-def predict_image(image):
+def predict_image(image, reference_dir=None):
     """image: RGB uint8 array (H, W, 3). Returns a dict, see keys below."""
     route = selected_route()
     animal = predict_parent(image)
@@ -53,8 +58,12 @@ def predict_image(image):
         result["visualization"] = vis
         result["detection_found"] = bool(found)
         # a missing crop or an empty foreground gives "Unknown"; no fallback for birds
-        result["crop_prediction"] = recognize_bird(crop if found else None, "crop")
-        result["segmented_prediction"] = recognize_bird(foreground, "segmented")
+        result["crop_prediction"] = recognize_bird(
+            crop if found else None, "crop", reference_dir=reference_dir
+        )
+        result["segmented_prediction"] = recognize_bird(
+            foreground, "segmented", reference_dir=reference_dir
+        )
         result["label"] = result[f"{route}_prediction"]
     else:
         # documented fallback: an empty predicted foreground uses the full image (flagged in the CSV)
@@ -80,7 +89,7 @@ def save(out_dir, image_id, result):
     (folder / "prediction.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def main(images_dir, output_dir=None):
+def main(images_dir, output_dir=None, reference_dir=None):
     out_dir = Path(output_dir) if output_dir else ROOT / "results" / "integrated"
     out_dir.mkdir(parents=True, exist_ok=True)
     files = sorted(p for p in Path(images_dir).iterdir() if p.suffix.lower() in EXTS)
@@ -91,7 +100,7 @@ def main(images_dir, output_dir=None):
         try:
             with Image.open(path) as im:
                 image = np.array(im.convert("RGB"))
-            result = predict_image(image)
+            result = predict_image(image, reference_dir=reference_dir)
             save(out_dir, image_id, result)
             row.update(parent=result["parent"], prediction=result["label"],
                        crop_prediction=result["crop_prediction"],
@@ -116,7 +125,23 @@ def main(images_dir, output_dir=None):
     print(f"{len(files)} images, {failed} failed, {time.time() - start:.1f}s -> {out_dir}")
 
 
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("images_dir")
+    parser.add_argument("output_dir", nargs="?", default=None)
+    parser.add_argument(
+        "--reference-dir",
+        default=None,
+        help="directory of species-named bird reference folders (overrides BIRD_REFERENCE_DIR)",
+    )
+    return parser.parse_args(argv)
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    main(*sys.argv[1:3])
+    args = parse_args()
+    main(args.images_dir, args.output_dir, reference_dir=args.reference_dir)

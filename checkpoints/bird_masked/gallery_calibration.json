@@ -1,7 +1,0 @@
-{
-    "threshold": 0.94,
-    "closed_accuracy": 59.41240478781285,
-    "known_recognition": 26.985854189336234,
-    "unknown_rejection": 83.33333333333334,
-    "open_accuracy": 55.15959376133479
-}

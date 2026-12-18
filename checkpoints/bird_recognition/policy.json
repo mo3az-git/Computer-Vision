@@ -1,37 +1,105 @@
 {
-    "selected_route": "segmented",
-    "architecture": "resnet18",
-    "pretrained": false,
-    "image_size": 320,
-    "embedding_size": 128,
-    "mean": [
-        0.485,
-        0.456,
-        0.406
-    ],
-    "std": [
-        0.229,
-        0.224,
-        0.225
-    ],
-    "support_shots": 5,
-    "gallery_species": 155,
-    "similarity": "cosine",
-    "recognition_thresholds": {
-        "crop": 0.895,
-        "segmented": 0.94
+  "selected_route": "crop",
+  "matching_route": "crop",
+  "architecture": "resnet18",
+  "pretrained": false,
+  "image_size": 320,
+  "embedding_size": 128,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "similarity": "cosine",
+  "accept_rule": "score >= threshold",
+  "criterion": "h_score",
+  "checkpoint_epochs": {
+    "crop": 22,
+    "segmented": 26
+  },
+  "validation_mean_open_accuracy": {
+    "crop": 77.815,
+    "segmented": 76.3
+  },
+  "selection_metric": "mean_open_accuracy",
+  "tie_break": "crop",
+  "seed": 42,
+  "no_match_threshold": 0.472,
+  "unknown_label": "Unknown",
+  "no_match_label": "No match",
+  "thresholds": {
+    "crop": {
+      "few_shot": {
+        "1": {
+          "open_accuracy": 0.4830000000000001,
+          "h_score": 0.472
+        },
+        "5": {
+          "open_accuracy": 0.5720000000000001,
+          "h_score": 0.558
+        }
+      },
+      "anchor": {
+        "5": {
+          "open_accuracy": 0.4830000000000001,
+          "h_score": 0.472
+        },
+        "2": {
+          "open_accuracy": 0.42999999999999994,
+          "h_score": 0.42399999999999993
+        },
+        "10": {
+          "open_accuracy": 0.5740000000000001,
+          "h_score": 0.5350000000000001
+        },
+        "15": {
+          "open_accuracy": 0.6520000000000001,
+          "h_score": 0.5800000000000001
+        }
+      }
     },
-    "matching_route": "segmented",
-    "matching_threshold": 0.7790000000000001,
-    "unknown_label": "Unknown",
-    "no_match_label": "No match",
-    "no_match_threshold": 0.7790000000000001,
-    "validation_mean_open_accuracy": {
-        "crop": 70.63,
-        "segmented": 73.135
-    },
-    "selection_metric": "mean_open_accuracy",
-    "tie_break": "crop",
-    "seed": 42,
-    "matching_candidates_calibration": 5
+    "segmented": {
+      "few_shot": {
+        "1": {
+          "open_accuracy": 0.573,
+          "h_score": 0.523
+        },
+        "5": {
+          "open_accuracy": 0.609,
+          "h_score": 0.609
+        }
+      },
+      "anchor": {
+        "5": {
+          "open_accuracy": 0.573,
+          "h_score": 0.523
+        },
+        "2": {
+          "open_accuracy": 0.4119999999999999,
+          "h_score": 0.4119999999999999
+        },
+        "10": {
+          "open_accuracy": 0.609,
+          "h_score": 0.569
+        },
+        "15": {
+          "open_accuracy": 0.6719999999999999,
+          "h_score": 0.6200000000000001
+        }
+      }
+    }
+  },
+  "anchor_candidate_counts": [
+    2,
+    5,
+    10,
+    15
+  ],
+  "reference_requirement": "Prepared RGB views. Named subclass integration requires labeled references via BIRD_REFERENCE_DIR.",
+  "calibration_split": "validation only"
 }

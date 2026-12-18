@@ -1,10 +1,12 @@
-"""End-to-end evaluation of the integrated pipeline on the shared test split.
+"""Independent cat/dog end-to-end evaluation on the shared test split.
 
 Usage: python scripts/evaluate_end_to_end.py [--per-group N] [--seed 42]
-       (default: the whole test split; use --per-group 100 for a quick run)
 
-Groups: Cat, Dog, Bird-base (species known to the gallery) and Bird-unseen
-(the 20 test species, absent from the gallery, where "Unknown" is the correct answer).
+Bird recognition used all valid base-species images in the final training run.
+Do not report shared base-bird test rows as independent recognition data.
+Use training/evaluate_bird_fewshot.py (or notebooks/bird_recognition/03-final-few-shot-test.ipynb)
+for unseen-species bird metrics and test_integrated.py for raw-image bird smoke tests
+with explicitly labeled references via BIRD_REFERENCE_DIR.
 Writes results/end_to_end/{summary.json, summary.md, predictions.csv}.
 """
 import argparse
@@ -36,7 +38,7 @@ def main():
     with (ROOT / "splits" / "bird_species.csv").open(encoding="utf-8") as f:
         species_split = {r["subclass"]: r["species_split"] for r in csv.DictReader(f)}
     with (ROOT / "splits" / "images.csv").open(encoding="utf-8") as f:
-        rows = [r for r in csv.DictReader(f) if r["split"] == "test"]
+        rows = [r for r in csv.DictReader(f) if r["split"] == "test" and r["parent_class"] in ("Cats", "Dogs")]
 
     groups = defaultdict(list)
     for r in rows:
@@ -108,9 +110,8 @@ def main():
                 g["selected_route_Unknown_%"] = pct(sum(r["prediction"] == "Unknown" for r in items), n)
         summary["groups"][kind] = g
     summary["overall_end_to_end_%_known_classes"] = pct(closed_ok, closed_n)
-    summary["note"] = ("end-to-end correct = parent and subclass both correct. Overall figure covers cats, dogs "
-                       "and bird images of species known to the gallery; unseen bird species are reported "
-                       "separately because they cannot be named (Unknown is correct).")
+    summary["note"] = ("Independent pet evaluation only. End-to-end correct = parent and subclass both correct. "
+                       "Final bird metrics are reported in reports/bird_recognition/section.md on held-out species.")
     (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
     md = ["| Group | Images | Parent acc. % | Metric |", "|---|---:|---:|---|"]

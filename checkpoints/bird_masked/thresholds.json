@@ -1,0 +1,7 @@
+{
+    "criterion": "h_score",
+    "thresholds": {
+        "1": 0.523,
+        "5": 0.609
+    }
+}
