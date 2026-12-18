@@ -42,7 +42,7 @@ Both models ran on an NVIDIA GeForce RTX 5060 Laptop GPU with batch size 16.
 
 ## Limitations
 
-This is one split, and the cat or dog class is given to the model. The masks can cut off details that help tell breeds apart. The exam pipeline uses the segmented model.
+This is one split, and the cat or dog class is given to the model. The masks can cut off details that help tell breeds apart. In the integrated exam pipeline, both the original-image model (`checkpoints/pet_original/`) and the segmented-image model (`checkpoints/pet_masked/`) are executed and written to the output (`<original>, <segmented>`), with an explicit fallback diagnostic flag (`segmented_fallback_used`) if the segmented foreground is ever empty.
 
 ## Evidence
 

@@ -25,6 +25,10 @@ ROUTE_FOLDERS = {
     "crop": "bird_crop",
     "segmented": "bird_masked",
 }
+PROTOTYPE_FILES = {
+    "crop": CHECKPOINTS / "bird_recognition" / "prototypes_crop.npz",
+    "segmented": CHECKPOINTS / "bird_recognition" / "prototypes_segmented.npz",
+}
 ROUTES = ("crop", "segmented")
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
@@ -182,64 +186,145 @@ def anchor_threshold(n, route):
     return float(np.interp(n, counts, values))
 
 
-def match_prepared_anchor(anchor_rgb, candidates, route=None):
-    """Match prepared views, preserving original candidate indices."""
+def match_prepared_anchor_detailed(anchor_rgb, candidates, route=None):
+    """Match prepared views and return full cosine similarity & threshold diagnostics."""
 
     if route is None:
         route = load_policy()["matching_route"]
 
+    num_candidates = len(candidates)
+    base_diag = {
+        "route": route,
+        "anchor_valid": False,
+        "num_candidates": num_candidates,
+        "num_valid_candidates": 0,
+        "valid_indices": [],
+        "best_index": None,
+        "best_score": None,
+        "threshold": None,
+        "accepted": False,
+        "decision": "No match",
+        "scores": {},
+        "reason": "",
+    }
+
     if not valid_view(anchor_rgb):
-        return "No match"
+        base_diag["reason"] = "Invalid or empty anchor view"
+        return base_diag
 
-    valid_indices = []
-
-    for index, view in enumerate(candidates):
-        if valid_view(view):
-            valid_indices.append(index)
+    base_diag["anchor_valid"] = True
+    valid_indices = [idx for idx, view in enumerate(candidates) if valid_view(view)]
+    base_diag["valid_indices"] = valid_indices
+    base_diag["num_valid_candidates"] = len(valid_indices)
 
     if not valid_indices:
-        return "No match"
+        base_diag["reason"] = "No valid candidate views"
+        return base_diag
 
-    prepared_views = [anchor_rgb]
-
-    for index in valid_indices:
-        prepared_views.append(candidates[index])
-
+    prepared_views = [anchor_rgb] + [candidates[idx] for idx in valid_indices]
     embeddings = encode_views(prepared_views, route)
-    scores = embeddings[1:] @ embeddings[0]
+    anchor_emb = embeddings[0]
+    if not np.isfinite(anchor_emb).all():
+        base_diag["reason"] = "Non-finite anchor embedding"
+        return base_diag
 
-    if not np.isfinite(scores).any():
-        return "No match"
+    cand_embs = embeddings[1:]
+    raw_scores = cand_embs @ anchor_emb
+    scores_map = {}
+    finite_mask = np.isfinite(raw_scores)
+    for idx, score, ok in zip(valid_indices, raw_scores.tolist(), finite_mask.tolist()):
+        scores_map[idx] = float(score) if ok else None
+    base_diag["scores"] = scores_map
 
-    scores = np.where(np.isfinite(scores), scores, -np.inf)
-    best = int(scores.argmax())
+    if not finite_mask.any():
+        base_diag["reason"] = "Non-finite similarity scores"
+        return base_diag
+
+    safe_scores = np.where(finite_mask, raw_scores, -np.inf)
+    best_pos = int(safe_scores.argmax())
+    best_index = valid_indices[best_pos]
+    best_score = float(raw_scores[best_pos])
     threshold = anchor_threshold(len(valid_indices), route)
 
-    if scores[best] >= threshold:
-        return valid_indices[best]
+    accepted = bool(best_score >= threshold)
+    base_diag["best_index"] = best_index
+    base_diag["best_score"] = best_score
+    base_diag["threshold"] = threshold
+    base_diag["accepted"] = accepted
+    base_diag["decision"] = best_index if accepted else "No match"
+    base_diag["reason"] = (
+        "Accepted match above threshold" if accepted else "Best candidate below threshold"
+    )
+    return base_diag
 
-    return "No match"
+
+def match_prepared_anchor(anchor_rgb, candidates, route=None):
+    """Match prepared views, preserving original candidate indices."""
+    return match_prepared_anchor_detailed(anchor_rgb, candidates, route)["decision"]
+
+
+def match_anchor_detailed(anchor_rgb, candidates):
+    """Run predicted-view preparation on anchor & candidates and return full match diagnostics."""
+
+    route = load_policy()["matching_route"]
+    try:
+        anchor_view = prepare_view(anchor_rgb, route)
+    except ValueError:
+        anchor_view = None
+
+    candidate_views = []
+    for image in candidates:
+        try:
+            candidate_views.append(prepare_view(image, route))
+        except ValueError:
+            candidate_views.append(None)
+
+    return match_prepared_anchor_detailed(anchor_view, candidate_views, route)
 
 
 def match_anchor(anchor_rgb, candidates):
     """Accept original RGB images; apply the selected predicted-view route consistently."""
-
-    route = load_policy()["matching_route"]
-    anchor_view = prepare_view(anchor_rgb, route)
-
-    if anchor_view is None:
-        return "No match"
-
-    candidate_views = []
-
-    for image in candidates:
-        candidate_views.append(prepare_view(image, route))
-
-    return match_prepared_anchor(anchor_view, candidate_views, route)
+    return match_anchor_detailed(anchor_rgb, candidates)["decision"]
 
 # endregion
 
 # region named reference recognition
+
+
+@lru_cache(maxsize=2)
+def load_stored_prototypes(route):
+    """Load precomputed 195-species deployment prototypes for the given recognition route."""
+
+    if route not in ROUTES:
+        raise ValueError("route must be crop or segmented")
+
+    proto_path = PROTOTYPE_FILES[route]
+    if not proto_path.is_file():
+        raise FileNotFoundError(
+            f"Stored bird prototype file missing for {route} route: {proto_path}. "
+            "Run `python training/build_bird_prototypes.py` to regenerate it."
+        )
+
+    policy = load_policy()
+    expected_dim = int(policy["embedding_size"])
+
+    with np.load(proto_path, allow_pickle=False) as archive:
+        if "prototypes" not in archive or "species" not in archive:
+            raise ValueError(f"Malformed prototype archive (missing arrays): {proto_path}")
+        prototypes = np.asarray(archive["prototypes"], dtype=np.float32)
+        species = [str(label) for label in archive["species"].tolist()]
+
+    if prototypes.ndim != 2 or prototypes.shape[1] != expected_dim:
+        raise ValueError(
+            f"Invalid prototype matrix shape {prototypes.shape} in {proto_path} "
+            f"(expected (N, {expected_dim}))"
+        )
+    if len(species) == 0 or len(species) != prototypes.shape[0]:
+        raise ValueError(f"Species label count mismatch in {proto_path}")
+    if not np.isfinite(prototypes).all():
+        raise ValueError(f"Non-finite values in prototype archive {proto_path}")
+
+    return prototypes, species
 
 
 @lru_cache(maxsize=4)
@@ -290,7 +375,7 @@ def reference_prototypes(folder, route):
 
 
 def recognize_bird(view_rgb, route, reference_dir=None, threshold=None):
-    """Name a subclass using labeled references. Closed-set unless an explicitly calibrated threshold is supplied."""
+    """Name a bird species from stored 195-species prototypes or an optional custom folder."""
 
     if route not in ROUTES:
         raise ValueError("route must be crop or segmented")
@@ -303,14 +388,16 @@ def recognize_bird(view_rgb, route, reference_dir=None, threshold=None):
     else:
         directory = os.environ.get("BIRD_REFERENCE_DIR")
 
-    if not directory:
-        raise ValueError(
-            "Named bird recognition requires BIRD_REFERENCE_DIR with species-labeled image folders"
-        )
+    if directory:
+        resolved_dir = str(Path(directory).resolve())
+        prototypes, species = reference_prototypes(resolved_dir, route)
+    else:
+        prototypes, species = load_stored_prototypes(route)
 
-    resolved_dir = str(Path(directory).resolve())
-    prototypes, species = reference_prototypes(resolved_dir, route)
     query_embedding = encode_views([view_rgb], route)[0]
+    if not np.isfinite(query_embedding).all():
+        return "Unknown"
+
     scores = prototypes @ query_embedding
 
     if not np.isfinite(scores).any():

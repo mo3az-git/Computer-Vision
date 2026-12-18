@@ -84,11 +84,11 @@ Naively selecting the single hardest negative per anchor often triggers embeddin
 
 $$\log w(d) = (2 - D)\ln(d) - \frac{D - 3}{2}\ln\left(1 - \frac{d^2}{4}\right)$$
 
-Negative selection then proceeds through **three deterministic stages** per anchor row in the batch:
+Negative selection then proceeds through **three ordered fallback stages for stochastic negative sampling** per anchor row in the batch (unlike conventional semi-hard mining, which constrains $d(A, P)^2 < d(A, N)^2 < d(A, P)^2 + m$, these distance cutoffs depend only on $d(A, N)$ and negatives are drawn stochastically via `torch.multinomial`):
 
-1. **Stage 1 — Primary hard/semi-hard pool ($d(A, N) < 1.1$)**: Restrict candidates to different-species batch images whose distance from the anchor is strictly below `1.1`. If at least one candidate exists, softmax over masked $\log w(d)$ samples one negative per `(A, P)` pair via `torch.multinomial`.
+1. **Stage 1 — Primary distance-restricted pool ($d(A, N) < 1.1$)**: Restrict candidates to different-species batch images whose distance from the anchor is strictly below `1.1`. If at least one candidate exists, softmax over masked $\log w(d)$ samples one negative per `(A, P)` pair via `torch.multinomial`.
 2. **Stage 2 — Secondary distance fallback ($d(A, N) < 1.4$)**: If an anchor has zero different-species neighbors within `1.1`, the candidate mask relaxes to distances strictly below `1.4`, applying the same hypersphere log-weighting.
-3. **Stage 3 — Uniform fallback**: If both `< 1.1` and `< 1.4` contain zero valid negatives for an anchor row, weights are set uniformly across all remaining different-species images in the batch (`negative_mask`).
+3. **Stage 3 — Uniform fallback**: If both `< 1.1` and `< 1.4` contain zero valid negatives for an anchor row, weights are set uniformly across all remaining different-species images in the batch (`negative_mask`), still sampled stochastically.
 
 ![Figure D.2: Two-stage distance-weighted negative sampling with uniform fallback](diagrams/negative_sampling_stages.svg)
 
@@ -115,7 +115,7 @@ Both routes were trained concurrently as two independent CUDA workers on Kaggle 
 
 ### Table D.5: Training Progression, Negative-Mining Stages, Timing, and Best Checkpoints
 
-| Route | Checkpoint / Epoch | LR | Train Loss | Margin Acc (%) | Stage 1 (<1.1) | Stage 2 (<1.4) | Stage 3 (Unif.) | Val 1s Open (%) | Val 5s Open (%) | Val Mean Open (%) | Total Train Time (s) | Total Epoch + Val Time (s) |
+| Route | Checkpoint / Epoch | LR | Train Loss | Margin Satisf. Rate (%) | Stage 1 (<1.1) | Stage 2 (<1.4) | Stage 3 (Unif.) | Val 1s Open (%) | Val 5s Open (%) | Val Mean Open (%) | Total Train Time (s) | Total Epoch + Val Time (s) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Crop | Epoch 1 | `3.0e-4` | 0.3027 | 0.00 | 100.00% | 0.00% | 0.00% | 51.66 | 55.08 | 53.370 | — | — |
 | Crop | **Best (Epoch 22)** | `1.5e-4` | **0.0839** | **68.04** | **93.30%** | **6.70%** | **0.00%** | **73.22** | **82.41** | **77.815** | — | — |
@@ -123,6 +123,8 @@ Both routes were trained concurrently as two independent CUDA workers on Kaggle 
 | Segmented | Epoch 1 | `3.0e-4` | 0.3015 | 0.01 | 100.00% | 0.00% | 0.00% | 50.05 | 51.85 | 50.950 | — | — |
 | Segmented | **Best (Epoch 26)** | `7.5e-5` | **0.0822** | **69.76** | **92.76%** | **7.24%** | **0.00%** | **71.57** | **81.03** | **76.300** | — | — |
 | Segmented | Epoch 30 (Final / Sum) | `7.5e-5` | 0.0560 | 77.93 | 83.25% | 16.75% | 0.00% | 70.41 | 78.39 | 74.400 | 7,205.94 | 7,385.09 |
+
+*Clarification on training metric:* `Margin Satisf. Rate (%)` (logged as `margin_accuracy` in `metrics.csv`) measures the fraction of sampled training triplets that satisfy the triplet margin inequality $d(A, P)^2 + 0.3 \le d(A, N)^2$ in each batch—it is **not** multiclass species classification accuracy.
 
 Across all 30 epochs, Stage 3 uniform fallback was never needed (`0.00%` in every epoch for both routes). As embeddings separated over training, Stage 1 (`d < 1.1`) participation decreased from `100.00%` at Epoch 1 to `79.44%–93.30%` (crop) and `83.25%–92.76%` (segmented) while Stage 2 (`d < 1.4`) accommodated anchors whose nearest negatives pushed beyond `1.1` (up to `20.56%` for crop and `16.75%` for segmented). Summing per-epoch timing records ([crop/metrics.csv](crop/metrics.csv), [segmented/metrics.csv](segmented/metrics.csv)), validation evaluation added `226.16 s` (crop) and `179.15 s` (segmented) to the training pass totals.
 
@@ -199,7 +201,7 @@ Switching from Open Accuracy to H-score improves balance dramatically where scor
 
 ## D.8 — Independent Final Test Results
 
-Evaluating the frozen Epoch 22 (`crop`) and Epoch 26 (`segmented`) checkpoints and their validation-frozen H-score thresholds on the `20` held-out unseen test species (`1,153` paired images; `200` episodes; `5,000` known + `5,000` unknown queries per shot) yields the independent generalization results reported in Table D.7 ([test_comparison.csv](test_comparison.csv)).
+Evaluating the frozen Epoch 22 (`crop`) and Epoch 26 (`segmented`) checkpoints and their validation-frozen H-score thresholds on the **prepared predicted views** of the `20` held-out unseen test species (`1,153` paired images; `200` episodes; `5,000` known + `5,000` unknown queries per shot; conditional on parent-class bird routing) yields the independent generalization results reported in Table D.7 ([test_comparison.csv](test_comparison.csv)). These metrics evaluate prepared-view few-shot recognition rather than full end-to-end raw-image pipeline accuracy.
 
 ### Table D.7: Held-Out Unseen Test Results — Frozen H-Score Thresholds (`5,000` Known / `5,000` Unknown Queries per Shot)
 
@@ -213,7 +215,7 @@ Evaluating the frozen Epoch 22 (`crop`) and Epoch 26 (`segmented`) checkpoints a
 **Interpretation:**
 
 - **Averaging 5 support examples substantially tightens class prototypes**: On the `crop` route, moving from 1-shot to 5-shot improves closed-set species accuracy from `85.10%` to `93.84%` (`+8.74` pp), Known Recognition from `72.40%` to `85.48%` (`+13.08` pp), Open Accuracy from `75.70%` to `87.15%` (`+11.45` pp), H-score from `75.56%` to `87.12%`, and ROC-AUC from `0.8750` to `0.9478`. On `segmented`, Open Accuracy climbs similarly from `75.63%` to `86.33%` (`+10.70` pp) and closed accuracy from `83.42%` to `93.18%`. Wrong-known acceptance falls below `3%` for both models at 5-shot (`2.98%` crop; `2.46%` segmented).
-- **Route trade-off (`crop` vs. `segmented`)**: On unseen test episodes, `crop` achieves higher mean open accuracy (`81.425%` vs `80.980%`), higher H-score in both shots (`75.56%` / `87.12%` vs `74.20%` / `85.93%`), higher Known Recognition (`+7.16` pp at 1-shot, `+5.06` pp at 5-shot), and higher ROC-AUC (`0.8750` / `0.9478` vs `0.8662` / `0.9450`). Conversely, `segmented` achieves stronger Unknown Rejection (`86.02%` / `92.24%` vs `79.00%` / `88.82%`), reflecting both its higher frozen validation thresholds (`0.523` / `0.609`) and reduced background distraction on black backgrounds. Notably, **ROC-AUC measures binary known-versus-unknown maximum-score separability** across all thresholds rather than fine-grained species classification accuracy (where `Closed Accuracy` and `Known Recognition` apply).
+- **Route trade-off (`crop` vs. `segmented`)**: On unseen test episodes, `crop` achieves higher mean open accuracy (`81.425%` vs `80.980%`), higher H-score in both shots (`75.56%` / `87.12%` vs `74.20%` / `85.93%`), higher Known Recognition (`+7.16` pp at 1-shot, `+5.06` pp at 5-shot), and higher ROC-AUC (`0.8750` / `0.9478` vs `0.8662` / `0.9450`). Conversely, `segmented` achieves stronger Unknown Rejection (`86.02%` / `92.24%` vs `79.00%` / `88.82%`); this may reflect its higher frozen validation thresholds (`0.523` / `0.609`) and possibly reduced background variation on black backgrounds, though no controlled ablation isolates background removal as an experimentally proven cause. Notably, **ROC-AUC measures binary known-versus-unknown maximum-score separability** across all thresholds rather than fine-grained species classification accuracy (where `Closed Accuracy` and `Known Recognition` apply). Also note that these five-way episodic metrics measure 5-way discrimination and must not be equated with 195-way closed-set accuracy.
 
 | ![Figure D.7a: Test few-shot comparison](fewshot_comparison.png) | ![Figure D.7b: 1-shot ROC curves](roc_1shot.png) |
 |---|---|
@@ -306,8 +308,27 @@ Table D.9 separates **prepared-view Siamese encoding and cosine matching** (meas
 
 ### Honest Limitations and Integration Scope
 
-1. **No independent base-species accuracy**: Because training consumed all valid `base`-species views (`9,099` crop / `9,102` segmented across 155 species) to maximize representation diversity, generalization performance is measured exclusively on the 20 unseen validation and 20 unseen test species.
-2. **Named reference requirement in integrated inference**: Neither checkpoint contains a 155-class classifier head and no 155-species support gallery is shipped. In `src/bird_recognition.py`, `recognize_bird()` requires an explicit reference directory or `BIRD_REFERENCE_DIR`; it defaults to closed-set nearest-prototype labeling unless the caller supplies an explicitly calibrated threshold. For out-of-the-box demonstration of `run.py` and `scripts/test_integrated.py`, a lightweight 5-species `bird_references/` folder is bundled (which includes `Pine_Grosbeak` from the `base` split to match the bundled sample in `test_images/`), while `--reference-dir` or `BIRD_REFERENCE_DIR` overrides it for any exam set.
-3. **Candidate-count threshold calibration**: Anchor thresholds are calibrated strictly for $N \in \{2, 5, 10, 15\}$ single-image candidates; interpolated/clamped thresholds for other counts ($n \notin \{2, 5, 10, 15\}$) and multi-image-per-class reference sets are heuristics rather than independently benchmarked guarantees. In particular, the calibrated unseen-species anchor thresholds must not be reused uncritically as rejection cutoffs for an arbitrary named reference gallery.
+1. **No independent base-species accuracy**: Because training consumed all valid `base`-species views (`9,099` crop / `9,102` segmented across 155 species) to maximize representation diversity, generalization performance is measured exclusively on the 20 unseen validation and 20 unseen test species. Deployment support prototypes covering all 195 species are strictly inference references, not independent accuracy benchmarks.
+2. **Prepared-view vs. end-to-end scope and prototype usage**: The 5-way accuracies in Tables D.7 and D.8 evaluate prepared predicted views (excluding parent classification errors and the 4 missing-detection validation images). In full end-to-end Integrated Test inference (`scripts/test_integrated.py`), both the `crop` and `segmented` models perform closed-set nearest-prototype cosine lookup across the stored 195-species deployment prototypes (`checkpoints/bird_recognition/prototypes_{crop,segmented}.npz`)—the 5-way thresholds are intentionally **not** applied to 195-way classification.
+3. **Candidate-count threshold calibration**: Anchor thresholds are calibrated strictly for $N \in \{2, 5, 10, 15\}$ single-image candidates; interpolated/clamped thresholds for other counts ($n \notin \{2, 5, 10, 15\}$) and multi-image-per-class reference sets are heuristics rather than independently benchmarked guarantees. In particular, the calibrated unseen-species anchor thresholds must not be reused uncritically as rejection cutoffs for 195-way prototype lookup.
 4. **Upstream failure propagation**: Missing bird detections (`crop`) and empty bird masks (`segmented`) yield `"Unknown"` in `recognize_bird` and `"No match"` in `match_anchor` rather than silently substituting an uncropped frame. Upstream localization failures (`7 / 11,431` crop detections across the full dataset) therefore bound downstream accuracy.
 5. **Validation curve behavior**: As shown in Figure D.3b, the `segmented` validation curve exhibits epoch-to-epoch fluctuations during training; its best validation checkpoint (Epoch 26) is retained without speculating on unverified causes.
+
+---
+
+## D.11 — Complete 195-Species Deployment Support Set and Examination Protocols
+
+Because both Siamese ResNet18 models output 128-dimensional L2-normalized feature embeddings ($z(x) \in \mathbb{R}^{128}$) rather than a 195-way softmax classification head, naming a bird species during Integrated Test inference requires labeled support embeddings covering every species in the dataset. Supplying support representations at inference time does **not** retrain or modify model weights; previously held-out unseen species remain unseen during representation learning.
+
+### 195-Species Prototype Construction (`training/build_bird_prototypes.py`)
+
+To satisfy full closed-set coverage across all **195 bird species** (`155` base, `20` validation, `20` test) without committing hundreds of raw reference images:
+
+1. **Deterministic Paired Support Selection**: Using fixed `seed = 42` in sorted species order (matching [labels.json](../../splits/labels.json)), [build_bird_prototypes.py](../../training/build_bird_prototypes.py) shuffles each species' eligible rows from [images.csv](../../splits/images.csv) (excluding bundled smoke-test/sample images by filename and SHA-256 digest) and selects the first **`5` distinct images** that pass both `detect_bird` (`crop`) and `segment_animal(..., "Bird")` (`segmented`), giving `975` paired support images (`5 × 195`).
+2. **Independent Route Prototype Extraction**: Each route encodes its own `5` prepared views with its own frozen checkpoint (`Crop` Epoch 22; `Segmented` Epoch 26), averages the five 128-d vectors per species, and L2-normalizes each class prototype onto the unit hypersphere (Equation D.4).
+3. **Portable Artifacts**: Saved under `checkpoints/bird_recognition/` as `prototypes_crop.npz` `(195, 128)`, `prototypes_segmented.npz` `(195, 128)` (identical alphabetical species list and ordering), [support_manifest.csv](../../checkpoints/bird_recognition/support_manifest.csv) (`975` rows), and `support_metadata.json`.
+
+### Exam 1 (Integrated Test) vs. Exam 2 (Individual Unseen-Bird Test)
+
+- **Integrated Test (`scripts/test_integrated.py`)**: Given any bird image, `detect_bird` and `segment_animal` produce independent query views, each encoded into $z_{\text{crop}}$ and $z_{\text{segmented}}$. Each route computes cosine similarity against all `195` prototypes in its corresponding `.npz` matrix and returns the highest-similarity species name (or `"Unknown"` if detection fails / foreground is empty / embedding is non-finite). Both predictions are written on line 2 (`<crop>, <segmented>`). Experimental 5-way thresholds are **not** applied to 195-way lookup, and experimental metrics in D.7–D.9 are never conflated with 195-way deployment accuracy.
+- **Individual Unseen-Bird Test (`scripts/test_unseen_birds.py`)**: Accepts a single folder containing `Anchor.<ext>` (case-insensitive filename matching) and $N$ candidate images whose filenames denote unseen class labels (`<Class_Name>.<ext>`). This test remains **completely independent of the 195-species deployment prototypes**: the $N$ candidates act as the support set themselves, compared against `Anchor` using the frozen `crop` route and the validation-calibrated candidate-count-dependent H-score threshold (`N=2: 0.424`, `N=5: 0.472`, `N=10: 0.535`, `N=15: 0.580`, piecewise-linear interpolation/clamping otherwise), printing and saving full similarity diagnostics even when the decision is `"No match"`.

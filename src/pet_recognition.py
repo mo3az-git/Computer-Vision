@@ -1,4 +1,4 @@
-"""Cat and dog breed recognition on segmented foregrounds (Part E)."""
+"""Cat and dog breed recognition on original and segmented images (Part E)."""
 
 from functools import lru_cache
 from pathlib import Path
@@ -11,7 +11,11 @@ from torchvision import models, transforms
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL_PATH = ROOT / "checkpoints" / "pet_masked" / "best_model.pth"
+ROUTE_PATHS = {
+    "original": ROOT / "checkpoints" / "pet_original" / "best_model.pth",
+    "segmented": ROOT / "checkpoints" / "pet_masked" / "best_model.pth",
+}
+MODEL_PATH = ROUTE_PATHS["segmented"]
 PRETRAINED = models.EfficientNet_B0_Weights.IMAGENET1K_V1
 IMAGE_SIZE = (224, 224)
 MEAN = list(PRETRAINED.transforms().mean)
@@ -52,19 +56,46 @@ def load_checkpoint(path):
     return model, breeds
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
+def load_route_model(route="segmented"):
+    """Load and cache the pet breed model for 'original' or 'segmented'."""
+    if route not in ROUTE_PATHS:
+        raise ValueError('route must be "original" or "segmented"')
+    path = ROUTE_PATHS[route]
+    if not path.is_file():
+        raise FileNotFoundError(f"Pet checkpoint missing for {route} route: {path}")
+    return load_checkpoint(path)
+
+
 def _exam_model():
-    return load_checkpoint(MODEL_PATH)
+    return load_route_model("segmented")
 
 
 @torch.inference_mode()
-def predict_breed(foreground_rgb, parent_class):
-    """Return the breed name for an H x W x 3 uint8 RGB foreground of a 'Cat' or 'Dog'."""
+def predict_breed(foreground_rgb, parent_class, route="segmented"):
+    """Return the breed name for an H x W x 3 uint8 RGB image of a 'Cat' or 'Dog'."""
     if parent_class not in ("Cat", "Dog"):
         raise ValueError('parent_class must be "Cat" or "Dog"')
-    model, breeds = _exam_model()
+    model, breeds = load_route_model(route)
     image = image_transform()(Image.fromarray(np.asarray(foreground_rgb, dtype=np.uint8)))
     scores = model(image.unsqueeze(0))
     cat_count = len(breeds["Cat"])
     label = decode(scores, torch.tensor([parent_class == "Dog"]), cat_count).item()
     return breeds[parent_class][label - cat_count if parent_class == "Dog" else label]
+
+
+def predict_pet_breeds(original_rgb, foreground_rgb, parent_class):
+    """Run both original-image and segmented-image pet breed models (Part E)."""
+    if parent_class not in ("Cat", "Dog"):
+        raise ValueError('parent_class must be "Cat" or "Dog"')
+    original_prediction = predict_breed(original_rgb, parent_class, route="original")
+    fg_arr = None if foreground_rgb is None else np.asarray(foreground_rgb)
+    foreground_empty = fg_arr is None or fg_arr.size == 0 or not bool(fg_arr.any())
+    segmented_view = original_rgb if foreground_empty else fg_arr
+    segmented_prediction = predict_breed(segmented_view, parent_class, route="segmented")
+    return {
+        "original_prediction": original_prediction,
+        "segmented_prediction": segmented_prediction,
+        "foreground_empty": foreground_empty,
+        "segmented_fallback_used": foreground_empty,
+    }

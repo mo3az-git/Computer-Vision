@@ -1,0 +1,48 @@
+{
+  "purpose": "Deployment 195-species support prototypes for closed-set Integrated Test inference",
+  "selection_procedure": "Sorted species order; per-species rows shuffled with random.Random(seed); first K distinct images passing both YOLOv8n bird detection (crop) and ResNet34-UNet bird foreground extraction (segmented), excluding bundled sample inputs.",
+  "seed": 42,
+  "shots_per_species": 5,
+  "species_count": 195,
+  "total_support_images": 975,
+  "identical_species_and_support_across_routes": true,
+  "embedding_size": 128,
+  "image_size": 320,
+  "checkpoint_epochs": {
+    "crop": 22,
+    "segmented": 26
+  },
+  "excluded_samples": [
+    {
+      "image_path": "Birds/images/Spotted_Catbird/Spotted_Catbird_0035_796799.jpg",
+      "reason": "sample_filename"
+    }
+  ],
+  "validation": {
+    "crop": {
+      "shape": [
+        195,
+        128
+      ],
+      "dtype": "float32",
+      "all_finite": true,
+      "norm_min": 0.9999998807907104,
+      "norm_max": 1.0,
+      "file": "prototypes_crop.npz",
+      "size_bytes": 96946
+    },
+    "segmented": {
+      "shape": [
+        195,
+        128
+      ],
+      "dtype": "float32",
+      "all_finite": true,
+      "norm_min": 0.9999999403953552,
+      "norm_max": 1.0000001192092896,
+      "file": "prototypes_segmented.npz",
+      "size_bytes": 97039
+    }
+  },
+  "elapsed_seconds": 169.32
+}
