@@ -33,8 +33,8 @@ def required_artifacts(need_integrated: bool, need_bird_prototypes: bool, need_b
             ROOT / "checkpoints" / "parent" / "best_model.pth",
             ROOT / "checkpoints" / "segmentation" / "best_model.pth",
             ROOT / "checkpoints" / "detection" / "bird_yolov8n" / "weights" / "best.pt",
-            ROOT / "checkpoints" / "pet_original" / "best_model.pth",
-            ROOT / "checkpoints" / "pet_masked" / "best_model.pth",
+            ROOT / "checkpoints" / "pet_original" / "finetuned" / "best_model.pth",
+            ROOT / "checkpoints" / "pet_masked" / "finetuned" / "best_model.pth",
             ROOT / "checkpoints" / "bird_masked" / "best_model.pth",
         ])
     if need_bird_prototypes:

@@ -1,0 +1,27 @@
+{
+  "route": "segmented",
+  "device": "cuda:0",
+  "batch_size": 16,
+  "scores": {
+    "Cat": {
+      "images": 176,
+      "correct": 165,
+      "empty_foregrounds": 0,
+      "accuracy": 0.9375,
+      "macro_f1": 0.9371153375631389
+    },
+    "Dog": {
+      "images": 402,
+      "correct": 374,
+      "empty_foregrounds": 0,
+      "accuracy": 0.9303482587064676,
+      "macro_f1": 0.9309155319538163
+    }
+  },
+  "foregrounds": {
+    "seconds": 11.770380108002428,
+    "generated": 578,
+    "reused": 0
+  },
+  "test_evaluation_seconds": 1.4709566719975555
+}

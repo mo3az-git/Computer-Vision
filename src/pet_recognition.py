@@ -12,8 +12,8 @@ from torchvision import models, transforms
 
 ROOT = Path(__file__).resolve().parents[1]
 ROUTE_PATHS = {
-    "original": ROOT / "checkpoints" / "pet_original" / "best_model.pth",
-    "segmented": ROOT / "checkpoints" / "pet_masked" / "best_model.pth",
+    "original": ROOT / "checkpoints" / "pet_original" / "finetuned" / "best_model.pth",
+    "segmented": ROOT / "checkpoints" / "pet_masked" / "finetuned" / "best_model.pth",
 }
 MODEL_PATH = ROUTE_PATHS["segmented"]
 PRETRAINED = models.EfficientNet_B0_Weights.IMAGENET1K_V1

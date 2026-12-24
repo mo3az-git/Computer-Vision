@@ -1,0 +1,7 @@
+stage,seconds
+foreground preparation (train + val),0.00
+training (all epochs),107.42
+validation (all epochs),12.54
+full fit,121.69
+foreground preparation (test),0.00
+test evaluation,2.69

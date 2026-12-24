@@ -1,0 +1,131 @@
+{
+  "route": "segmented",
+  "architecture": "EfficientNet-B0 with stages 7 and 8 and the classification head fine-tuned",
+  "pretrained_weights": "EfficientNet_B0_Weights.IMAGENET1K_V1",
+  "preprocessing": {
+    "size": [
+      224,
+      224
+    ],
+    "resize": "bilinear, whole image",
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "training_augmentation": "random horizontal flip"
+  },
+  "breeds": {
+    "Cat": [
+      "Birman",
+      "Bombay",
+      "British_Shorthair",
+      "Egyptian_Mau",
+      "Maine_Coon",
+      "Persian",
+      "Ragdoll",
+      "Russian_Blue",
+      "Sphynx"
+    ],
+    "Dog": [
+      "american_bulldog",
+      "american_pit_bull_terrier",
+      "basset_hound",
+      "beagle",
+      "chihuahua",
+      "english_cocker_spaniel",
+      "great_pyrenees",
+      "havanese",
+      "japanese_chin",
+      "keeshond",
+      "leonberger",
+      "miniature_pinscher",
+      "newfoundland",
+      "pomeranian",
+      "pug",
+      "saint_bernard",
+      "samoyed",
+      "scottish_terrier",
+      "shiba_inu",
+      "staffordshire_bull_terrier",
+      "yorkshire_terrier"
+    ]
+  },
+  "training": {
+    "seed": 42,
+    "epochs": 10,
+    "batch_size": 16,
+    "loss": "cross-entropy",
+    "optimizer": "AdamW",
+    "learning_rates": {
+      "backbone": 0.0001,
+      "head": 0.0005
+    },
+    "weight_decay": 0.01
+  },
+  "selection": "highest mean of cat and dog macro F1 on validation",
+  "best_epoch": 7,
+  "train_scores": {
+    "Cat": {
+      "images": 1369,
+      "correct": 1363,
+      "empty_foregrounds": 3,
+      "accuracy": 0.9956172388604821,
+      "macro_f1": 0.996759084137725
+    },
+    "Dog": {
+      "images": 3300,
+      "correct": 3297,
+      "empty_foregrounds": 3,
+      "accuracy": 0.9990909090909091,
+      "macro_f1": 0.999546485260771
+    }
+  },
+  "validation_scores": {
+    "Cat": {
+      "images": 169,
+      "correct": 150,
+      "empty_foregrounds": 1,
+      "accuracy": 0.8875739644970414,
+      "macro_f1": 0.8918082242643646
+    },
+    "Dog": {
+      "images": 417,
+      "correct": 388,
+      "empty_foregrounds": 1,
+      "accuracy": 0.9304556354916067,
+      "macro_f1": 0.9310356473202613
+    }
+  },
+  "split_counts": {
+    "train": {
+      "Cat": 1369,
+      "Dog": 3300
+    },
+    "val": {
+      "Cat": 169,
+      "Dog": 417
+    },
+    "test": {
+      "Cat": 176,
+      "Dog": 402
+    }
+  },
+  "foregrounds": {
+    "seconds": 0.08693915199910407,
+    "generated": 0,
+    "reused": 5255
+  },
+  "environment": {
+    "python": "3.13.18",
+    "torch": "2.10.0+cu130",
+    "torchvision": "0.25.0+cu130",
+    "device": "cuda:0",
+    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+  }
+}
