@@ -231,7 +231,11 @@ def fit(args):
     breeds, splits = load_split()
     train_set, val_set = splits["train"], splits["val"]
     cat_count = len(breeds["Cat"])
-    checkpoint_dir, report_dir = ROOT / "checkpoints" / ROUTES[args.route], REPORTS / args.route
+    baseline_dir = ROOT / "checkpoints" / ROUTES[args.route]
+    checkpoint_dir = baseline_dir / "finetuned"
+    report_dir = REPORTS / args.route / "finetuned"
+
+    #checkpoint_dir, report_dir = ROOT / "checkpoints" / ROUTES[args.route], REPORTS / args.route
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     report_dir.mkdir(parents=True, exist_ok=True)
     print(f"{args.route} | {device} | train {len(train_set)} | val {len(val_set)}", flush=True)
@@ -239,11 +243,16 @@ def fit(args):
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = True
     torch.manual_seed(SEED)  # both routes start from the same breed layer
-    model = build_model(cat_count + len(breeds["Dog"]), pretrained=True)
+    model, saved_breeds = load_checkpoint(baseline_dir/"best_model.pth")
+    if(saved_breeds != breeds):
+        raise ValueError("Checkpoint breed order does not match the data set!")
+    model.features[7:].requires_grad_(True)
+
     views, preparation = input_views(args.route, train_set + val_set, device)
     torch.manual_seed(SEED)  # the segmenter must not change the shuffle and flip order
     model.to(device)
-    optimizer = torch.optim.AdamW(model.classifier[1].parameters(), lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY)
+    #optimizer = torch.optim.AdamW(model.classifier[1].parameters(), lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY)
+    optimizer = torch.optim.AdamW([{"params": model.features[7:].parameters(), "lr": 1e-4}, {"params": model.classifier[1].parameters(), "lr": 5e-4},], weight_decay = WEIGHT_DECAY)
     train_loader = make_loader(train_set, views, args.batch_size, training=True)
     val_loader = make_loader(val_set, views, args.batch_size)
 
@@ -279,13 +288,13 @@ def fit(args):
     plot_examples(report_dir / "validation_examples.png", best["results"], val_set, views, breeds)
     config = {
         "route": args.route,
-        "architecture": "efficientnet_b0 with a frozen backbone and a new breed layer",
+        "architecture": "EfficientNet-B0 with stages 7 and 8 and the classification head fine-tuned",
         "pretrained_weights": str(PRETRAINED),
         "preprocessing": {"size": list(IMAGE_SIZE), "resize": "bilinear, whole image", "mean": MEAN, "std": STD,
                           "training_augmentation": "random horizontal flip"},
         "breeds": breeds,
         "training": {"seed": SEED, "epochs": args.epochs, "batch_size": args.batch_size, "loss": "cross-entropy",
-                     "optimizer": "AdamW", "learning_rate": LEARNING_RATE, "weight_decay": WEIGHT_DECAY},
+                     "optimizer": "AdamW", "learning_rates": {"backbone": 1e-4, "head": 5e-4}, "weight_decay": WEIGHT_DECAY},
         "selection": "highest mean of cat and dog macro F1 on validation",
         "best_epoch": best["epoch"],
         "train_scores": best["train"],
@@ -314,12 +323,12 @@ def test(args):
     cat_count = len(breeds["Cat"])
     print(f"test | {device} | {len(test_set)} images", flush=True)
     for route, folder in ROUTES.items():
-        model, _ = load_checkpoint(ROOT / "checkpoints" / folder / "best_model.pth")
+        model, _ = load_checkpoint(ROOT / "checkpoints" / folder / "finetuned" / "best_model.pth")
         views, preparation = input_views(route, test_set, device)
         loader = make_loader(test_set, views, args.batch_size)
         results, _, seconds = run_epoch(model.to(device), loader, device, cat_count)
         scores = score(results, test_set, breeds)
-        report_dir = REPORTS / route
+        report_dir = REPORTS / route / "finetuned"
         report = {"route": route, "device": str(device), "batch_size": args.batch_size, "scores": scores,
                   "foregrounds": preparation if route == "segmented" else None,
                   "test_evaluation_seconds": seconds}
